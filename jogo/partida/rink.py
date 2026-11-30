@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """rink.py - ringue oficial de hóquei em patins com piso de madeira, tabelas e balizas reais."""
+import math
 import os
+import random
+import time
+
 import pygame
 import fontes
 from settings import *
@@ -8,7 +12,7 @@ from team import carregar_logo_equipa, obter_info_equipa
 from cores import cor_linhas_campo, misturar
 from baliza import criar_baliza, criar_baliza_camera
 from camera import Camera
-from graficos import luz
+from graficos import luz, cone_luz
 
 # Super-amostragem do piso: o campo plano é desenhado com o dobro da resolução
 # e só no fim é reduzido (as linhas ficam suaves, sem "escadinhas").
@@ -21,6 +25,11 @@ CAM_LARG_TOPO  = 1010   # largura do ringue no fundo (mais estreito = mais persp
 CAM_LARG_BASE  = 1230   # largura do ringue à frente
 ALTURA_TABELA  = 13     # altura das tabelas (px do mundo)
 FAIXA_PUB_H    = 24     # altura da faixa de publicidade por cima da tabela do fundo (px do ecrã)
+
+# ---------- Público animado ----------
+FATIA_PUBLICO  = 32     # o público mexe-se em fatias verticais com esta largura (px)
+# Projetores do teto: (x no ecrã, inclinação em graus) dos feixes de luz que caem no ringue
+PROJETORES     = [(170, -14), (470, -5), (810, 5), (1110, 14)]
 
 
 def _pasta_ui():
@@ -359,6 +368,7 @@ class Rink:
         topo_tabela = cam.ecra_y(r.top) - ALTURA_TABELA * cam.fator(r.top)
         y_faixa = round(topo_tabela - FAIXA_PUB_H - 3)
         y_vidro = y_faixa - 12
+        self.y_vidro = y_vidro                       # o público animado fica acima do vidro
 
         # Zona escura do pavilhão (dos lados do ringue)
         for yy in range(y_faixa, HEIGHT):
@@ -444,7 +454,58 @@ class Rink:
         self._preparar_balizas_perspetiva()
         for fundo, _frente, pos in self._balizas_ecra:
             surf.blit(fundo, pos)
+        self._desenhar_feixes(surf)
+        # Cópia só do público (acima do vidro), para o animar por cima da imagem fixa
+        self._publico = surf.subsurface((0, 0, WIDTH, self.y_vidro)).copy()
+        self._flashes = []                           # (x, y, tempo que falta) das máquinas fotográficas
+        self._t_publico = time.perf_counter()
         return surf
+
+    def _desenhar_feixes(self, surf):
+        """
+        Feixes de luz dos projetores do teto a cair sobre o ringue (somam luz à imagem, por isso
+        o preto não muda e as cores ficam só um pouco mais claras onde a luz passa).
+        """
+        topo = -60
+        altura = CAM_BASE - topo
+        for x, ang in PROJETORES:
+            feixe = cone_luz(430, altura, (255, 244, 214), 13, 40)
+            if ang:
+                feixe = pygame.transform.rotate(feixe, ang)
+            # O topo do feixe (o projetor) fica em cima, desviado para o lado de onde vem a luz
+            r = feixe.get_rect(midtop=(round(x - math.sin(math.radians(ang)) * altura * 0.5), topo))
+            surf.blit(feixe, r, special_flags=pygame.BLEND_RGB_ADD)
+
+    def draw_publico(self, screen, excitacao: float = 0.0):
+        """
+        Público vivo por cima das bancadas fixas:
+          - cada fatia da bancada pula um pouco, em onda (nos golos pula muito mais);
+          - flashes das máquinas fotográficas (muitos nos golos e quando a bola está perto da baliza).
+        'excitacao' vai de 0 (calmo) a 1 (golo).
+        """
+        agora = time.perf_counter()
+        dt = min(0.1, agora - self._t_publico)
+        self._t_publico = agora
+        h = self.y_vidro
+        amplitude = 0.6 + 4.4 * excitacao
+        rapidez = 4.0 + 5.0 * excitacao
+        for i, x in enumerate(range(0, WIDTH, FATIA_PUBLICO)):
+            dy = -round(amplitude * max(0.0, math.sin(agora * rapidez + i * 0.55)))
+            if dy:
+                screen.blit(self._publico, (x, dy), area=pygame.Rect(x, 0, FATIA_PUBLICO, h))
+        # Flashes: nascem ao acaso e duram pouco
+        if random.random() < dt * (1.2 + 30 * excitacao):
+            self._flashes.append([random.uniform(10, WIDTH - 10), random.uniform(6, h - 10), 0.14])
+        vivos = []
+        for f in self._flashes:
+            f[2] -= dt
+            if f[2] > 0:
+                vivos.append(f)
+                k = f[2] / 0.14
+                brilho = luz(30, 30, (255, 255, 255), int(230 * k))
+                screen.blit(brilho, brilho.get_rect(center=(round(f[0]), round(f[1]))),
+                            special_flags=pygame.BLEND_RGB_ADD)
+        self._flashes = vivos
 
     def _calcular_cor_linhas(self) -> tuple:
         """Cor das linhas = cor principal da equipa da casa, ajustada para se ver no piso."""

@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>StickMania – Jogo de Hóquei em Patins para PC (download grátis)</title>
-<meta name="description" content="StickMania é um jogo de hóquei em patins para Windows: jogo rápido, jogo online com amigos, modo carreira com duas divisões e Taça Europeia, e carreira de jogador. Download grátis.">
+<meta name="description" content="StickMania é um jogo de hóquei em patins para Windows: jogo rápido, jogo online com amigos e ranking, modo carreira com duas divisões e Taça Europeia, carreira de jogador e Equipa de Sonho. Download grátis.">
 <meta name="keywords" content="StickMania, Stick Mania, hóquei em patins, jogo de hóquei, roller hockey, jogo PC, download grátis, PAP">
 <link rel="canonical" href="https://rafaelsilveira23.github.io/Stickmaniapap/">
 <link rel="icon" type="image/png" href="img/favicon.png">
 <link rel="apple-touch-icon" href="img/icone.png">
 <meta property="og:type" content="website">
 <meta property="og:title" content="StickMania – Hóquei em Patins">
-<meta property="og:description" content="Jogo de hóquei em patins para PC. Joga online, faz uma carreira e ganha a Taça Europeia. Download grátis.">
+<meta property="og:description" content="Jogo de hóquei em patins para PC. Joga online, faz uma carreira e ganha a Taça Europeia nos penáltis. Download grátis.">
 <meta property="og:image" content="https://rafaelsilveira23.github.io/Stickmaniapap/img/menu_principal.jpg">
 <meta property="og:url" content="https://rafaelsilveira23.github.io/Stickmaniapap/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a1024">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"VideoGame","name":"StickMania","alternateName":"Stick Mania",
- "description":"Jogo de hóquei em patins para Windows, com jogo online, modo carreira e carreira de jogador.",
+ "description":"Jogo de hóquei em patins para Windows, com jogo online, modo carreira, carreira de jogador e Equipa de Sonho.",
  "genre":["Desporto","Hóquei em patins"],"gamePlatform":"PC","operatingSystem":"Windows 10, Windows 11",
  "applicationCategory":"Game","inLanguage":"pt","url":"https://rafaelsilveira23.github.io/Stickmaniapap/",
  "image":"https://rafaelsilveira23.github.io/Stickmaniapap/img/menu_principal.jpg",
@@ -26,62 +26,160 @@
  "offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}
 </script>
 <style>
-:root{--fundo:#070b1c;--painel:#111a36;--linha:#2a3a6e;--texto:#e8eeff;--suave:#9fb0d8;--ouro:#f2b632;--verde:#2fae5c;--verde2:#1f8a45;--azul:#5b8cff}
+:root{--fundo:#070b1c;--fundo2:#0b1229;--painel:#111a36;--painel2:#16214a;--linha:#2a3a6e;--texto:#e8eeff;--suave:#9fb0d8;--ouro:#f2b632;--verde:#2fae5c;--verde2:#1f8a45;--azul:#5b8cff;--vermelho:#e5484d}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.6 "Segoe UI",Roboto,Arial,sans-serif}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.6 "Segoe UI",Roboto,Arial,sans-serif;overflow-x:hidden}
 a{color:var(--azul)}
+img{max-width:100%}
 .w{max-width:1100px;margin:0 auto;padding:0 16px}
-nav{position:sticky;top:0;z-index:5;background:rgba(7,11,28,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--linha)}
+
+/* barra de cima */
+nav{position:sticky;top:0;z-index:20;background:rgba(7,11,28,.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--linha)}
 nav .w{display:flex;align-items:center;gap:20px;height:58px}
 nav .marca{display:flex;align-items:center;gap:8px;font-weight:900;letter-spacing:1px;color:var(--texto);text-decoration:none}
 nav .marca img{width:30px;height:30px}
-nav .links{margin-left:auto;display:flex;gap:18px}
+nav .links{margin-left:auto;display:flex;align-items:center;gap:18px}
 nav .links a{color:var(--suave);text-decoration:none;font-size:15px}
 nav .links a:hover{color:var(--texto)}
-.topo{position:relative;overflow:hidden;text-align:center;padding:64px 0 48px}
-.topo:before{content:"";position:absolute;inset:0;background:url(img/jogo.jpg) center/cover;opacity:.18;filter:blur(3px)}
-.topo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,11,28,.3),var(--fundo))}
+nav .links .mini{color:#fff;background:var(--verde);padding:6px 14px;border-radius:9px;font-weight:700}
+nav .links .mini:hover{background:var(--verde2)}
+.menu-btn{display:none;margin-left:auto;background:none;border:1px solid var(--linha);border-radius:8px;color:var(--texto);width:42px;height:38px;cursor:pointer}
+.menu-btn svg{width:22px;height:22px}
+
+/* topo */
+.topo{position:relative;overflow:hidden;text-align:center;padding:60px 0 48px}
+.topo:before{content:"";position:absolute;inset:-10px;background:url(img/jogo.jpg) center/cover;opacity:.2;filter:blur(3px)}
+.topo:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(91,140,255,.18),transparent 60%),linear-gradient(180deg,rgba(7,11,28,.3),var(--fundo))}
 .topo>*{position:relative;z-index:1}
-.topo .emb{width:110px;height:110px}
+.topo .emb{width:110px;height:110px;animation:flutua 4s ease-in-out infinite}
+@keyframes flutua{50%{transform:translateY(-6px)}}
 h1{margin:6px 0 0;font-size:clamp(46px,10vw,96px);font-weight:900;letter-spacing:2px;line-height:1;
  background:linear-gradient(#fff,#a9c3ff);-webkit-background-clip:text;background-clip:text;color:transparent;
  filter:drop-shadow(0 0 18px rgba(91,140,255,.55)) drop-shadow(0 4px 0 #0d1640)}
 .sub{color:var(--ouro);letter-spacing:6px;font-weight:700;margin:10px 0 18px;font-size:15px}
-.frase{max-width:620px;margin:0 auto 28px;color:var(--suave);font-size:18px}
+.frase{max-width:640px;margin:0 auto 28px;color:var(--suave);font-size:18px}
 .botao{display:inline-flex;align-items:center;gap:12px;padding:16px 30px;border-radius:14px;text-decoration:none;color:#fff;font-weight:800;font-size:20px;
- background:linear-gradient(var(--verde),var(--verde2));border:2px solid #7be3a0;box-shadow:0 8px 30px rgba(47,174,92,.35);transition:transform .15s}
-.botao:hover{transform:translateY(-2px)}
+ background:linear-gradient(var(--verde),var(--verde2));border:2px solid #7be3a0;box-shadow:0 8px 30px rgba(47,174,92,.35);transition:transform .15s,box-shadow .15s}
+.botao:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(47,174,92,.5)}
 .botao svg{width:26px;height:26px}
 .info{margin-top:12px;color:var(--suave);font-size:14px}
-.ecra{margin:40px auto 0;max-width:900px;border-radius:14px;overflow:hidden;border:2px solid var(--linha);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.ao-vivo{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:6px 14px;border-radius:99px;background:rgba(17,26,54,.8);border:1px solid var(--linha);font-size:14px;color:var(--suave)}
+.ao-vivo i{width:9px;height:9px;border-radius:50%;background:#6b7899;flex:none}
+.ao-vivo.ligado i{background:#3ddc84;box-shadow:0 0 0 0 rgba(61,220,132,.6);animation:pulso 1.8s infinite}
+.ao-vivo b{color:var(--texto)}
+@keyframes pulso{70%{box-shadow:0 0 0 8px rgba(61,220,132,0)}100%{box-shadow:0 0 0 0 rgba(61,220,132,0)}}
+.ecra{margin:36px auto 0;max-width:900px;border-radius:14px;overflow:hidden;border:2px solid var(--linha);box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .ecra img{display:block;width:100%;height:auto}
+
+/* números */
+.numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:28px}
+.numeros div{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:14px 8px}
+.numeros b{display:block;font-size:28px;line-height:1.1;color:var(--ouro)}
+.numeros span{font-size:13px;color:var(--suave)}
+
 section{padding:56px 0}
+section.alt{background:var(--fundo2);border-top:1px solid #16204a;border-bottom:1px solid #16204a}
 h2{font-size:32px;margin:0 0 8px;text-align:center}
-.intro{text-align:center;color:var(--suave);margin:0 auto 32px;max-width:640px}
-.modos{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
-.modo{background:var(--painel);border:1px solid var(--linha);border-radius:14px;overflow:hidden}
-.modo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
-.modo div{padding:14px 16px 18px}
-.modo h3{margin:0 0 4px;font-size:19px}
-.modo p{margin:0;color:var(--suave);font-size:15px}
+.etiqueta{display:block;width:max-content;margin:0 auto 10px;padding:3px 12px;border-radius:99px;background:rgba(242,182,50,.12);border:1px solid rgba(242,182,50,.45);color:var(--ouro);font-size:13px;font-weight:700;letter-spacing:1px}
+.intro{text-align:center;color:var(--suave);margin:0 auto 32px;max-width:660px}
+
+/* cartões com imagem */
+.grelha{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.cartao{background:var(--painel);border:1px solid var(--linha);border-radius:14px;overflow:hidden;transition:transform .2s,border-color .2s}
+.cartao:hover{transform:translateY(-3px);border-color:#3f55a0}
+.cartao img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;cursor:zoom-in}
+.cartao div{padding:14px 16px 18px}
+.cartao h3{margin:0 0 4px;font-size:19px}
+.cartao p{margin:0;color:var(--suave);font-size:15px}
+.cartao .capa{display:grid;place-items:center;aspect-ratio:16/9;background:radial-gradient(circle at 50% 40%,#2b3f86,#0f1733);padding:0}
+.cartao .capa svg{width:72px;height:72px;color:var(--ouro);filter:drop-shadow(0 0 14px rgba(242,182,50,.5))}
+
+/* novidades */
+.novas{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.novas .cartao img{aspect-ratio:16/7.4;object-position:top}
+.extra{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
+.extra div{display:flex;gap:12px;align-items:flex-start;background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:14px 16px;color:var(--suave);font-size:15px}
+.extra svg{flex:none;width:26px;height:26px;color:var(--azul);margin-top:2px}
+.extra b{color:var(--texto);display:block}
+
+/* ranking */
+.ranking{max-width:640px;margin:0 auto;background:var(--painel);border:1px solid var(--linha);border-radius:14px;overflow:hidden}
+.ranking table{width:100%;border-collapse:collapse;font-size:15px}
+.ranking th{font-size:12px;letter-spacing:1px;color:var(--suave);text-align:left;font-weight:600;padding:10px 14px;background:var(--painel2)}
+.ranking td{padding:9px 14px;border-top:1px solid #1f2b57}
+.ranking td.n,.ranking th.n{text-align:right;font-variant-numeric:tabular-nums}
+.ranking .pos{width:44px;color:var(--suave);font-weight:700}
+.ranking tr:nth-child(1) .pos{color:#ffd34d}.ranking tr:nth-child(2) .pos{color:#cfd8ea}.ranking tr:nth-child(3) .pos{color:#e09a5b}
+.ranking .pts{color:var(--ouro);font-weight:800}
+.ranking .estado{padding:28px 16px;text-align:center;color:var(--suave)}
+.rodinha{display:inline-block;width:18px;height:18px;border:3px solid #2a3a6e;border-top-color:var(--azul);border-radius:50%;animation:gira 1s linear infinite;vertical-align:-4px;margin-right:8px}
+@keyframes gira{to{transform:rotate(360deg)}}
+.nota{text-align:center;color:var(--suave);font-size:13px;margin-top:12px}
+
+/* instalar */
 .passos{counter-reset:p;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px;list-style:none;padding:0;margin:0}
 .passos li{background:var(--painel);border:1px solid var(--linha);border-radius:14px;padding:20px 18px 18px 64px;position:relative;color:var(--suave)}
 .passos li b{color:var(--texto)}
 .passos li:before{counter-increment:p;content:counter(p);position:absolute;left:18px;top:18px;width:32px;height:32px;border-radius:50%;background:var(--ouro);color:#1a1300;font-weight:900;display:grid;place-items:center}
 .aviso{margin-top:18px;padding:14px 18px;border-left:4px solid var(--ouro);background:#1a1a2e;border-radius:8px;color:var(--suave);font-size:15px}
-.teclas{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
-.tecla{display:flex;align-items:center;gap:12px;background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:10px 14px}
-kbd{min-width:52px;text-align:center;padding:4px 8px;border-radius:6px;background:#1d2a55;border:1px solid #3a4c88;border-bottom-width:3px;font:700 13px "Segoe UI",sans-serif;color:#fff}
+
+/* controlos */
+.separadores{display:flex;justify-content:center;gap:8px;margin:0 0 22px}
+.separadores button{font:600 15px "Segoe UI",sans-serif;color:var(--suave);background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:8px 18px;cursor:pointer}
+.separadores button[aria-selected=true]{color:#fff;background:#24356f;border-color:var(--azul)}
+.teclas{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.teclas[hidden]{display:none}
+.tecla{display:flex;align-items:center;gap:12px;background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:10px 14px;font-size:15px}
+.tecla.nova{border-color:rgba(242,182,50,.55)}
+.tecla.nova:after{content:"novo";margin-left:auto;font-size:11px;font-weight:700;color:var(--ouro);letter-spacing:.5px}
+kbd{min-width:52px;text-align:center;padding:4px 8px;border-radius:6px;background:#1d2a55;border:1px solid #3a4c88;border-bottom-width:3px;font:700 13px "Segoe UI",sans-serif;color:#fff;flex:none}
+
+/* perguntas */
+.faq{max-width:760px;margin:0 auto;display:grid;gap:10px}
+.faq details{background:var(--painel);border:1px solid var(--linha);border-radius:12px;padding:0 18px}
+.faq summary{cursor:pointer;list-style:none;padding:15px 28px 15px 0;font-weight:600;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";position:absolute;right:0;top:11px;font-size:22px;color:var(--azul);transition:transform .2s}
+.faq details[open] summary:after{transform:rotate(45deg)}
+.faq details p{margin:0 0 16px;color:var(--suave)}
+
 .final{text-align:center}
 footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:var(--suave);font-size:14px}
-@media (max-width:600px){nav .links{display:none}.botao{font-size:18px;padding:14px 22px}section{padding:40px 0}}
+
+/* imagem em grande */
+.lupa{position:fixed;inset:0;z-index:50;background:rgba(3,6,16,.92);display:none;align-items:center;justify-content:center;padding:16px;flex-direction:column;gap:10px;cursor:zoom-out}
+.lupa.aberta{display:flex}
+.lupa img{max-width:min(1280px,100%);max-height:85vh;border-radius:10px;border:2px solid var(--linha);box-shadow:0 20px 80px #000}
+.lupa p{margin:0;color:var(--suave);font-size:15px;text-align:center}
+
+.aparece{opacity:0;transform:translateY(18px);transition:opacity .6s,transform .6s}
+.aparece.visto{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.aparece{opacity:1;transform:none}}
+
+@media (max-width:760px){
+ .menu-btn{display:grid;place-items:center}
+ nav .links{display:none;position:absolute;top:58px;left:0;right:0;flex-direction:column;align-items:stretch;gap:0;background:#0a1024;border-bottom:1px solid var(--linha);padding:6px 16px 14px}
+ nav .links.aberto{display:flex}
+ nav .links a{padding:12px 4px;border-bottom:1px solid #16204a}
+ nav .links .mini{margin-top:10px;text-align:center;border:0}
+ .novas{grid-template-columns:1fr}
+ .numeros{grid-template-columns:repeat(2,1fr)}
+ .botao{font-size:18px;padding:14px 22px}
+ section{padding:40px 0}
+ h2{font-size:27px}
+ .ranking .esconde{display:none}
+}
 </style>
 </head>
 <body>
 <nav><div class="w">
   <a class="marca" href="#"><img src="img/favicon.png" alt="">STICKMANIA</a>
-  <div class="links"><a href="#modos">Modos de jogo</a><a href="#instalar">Instalar</a><a href="#controlos">Controlos</a></div>
+  <button class="menu-btn" aria-label="Abrir o menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <div class="links">
+    <a href="#novidades">Novidades</a><a href="#modos">Modos de jogo</a><a href="#ranking">Ranking</a><a href="#controlos">Controlos</a><a href="#perguntas">Perguntas</a>
+    <a class="mini" href="#instalar">Instalar</a>
+  </div>
 </div></nav>
 
 <header class="topo"><div class="w">
@@ -92,25 +190,57 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
   <a class="botao" href="https://github.com/RafaelSilveira23/Stickmaniapap/raw/main/download/StickMania-Instalar.exe" download>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
     Descarregar grátis</a>
-  <div class="info">Windows 10 e 11 &nbsp;•&nbsp; 57 MB &nbsp;•&nbsp; Versão 49</div>
+  <div class="info">Windows 10 e 11 &nbsp;•&nbsp; <span id="tamanho">64 MB</span> &nbsp;•&nbsp; Versão 50</div>
+  <div><span class="ao-vivo" id="aoVivo"><i></i><span>A ver quem está online…</span></span></div>
   <div class="ecra"><img src="img/menu_principal.jpg" alt="Menu principal do StickMania" width="1280" height="720"></div>
+  <div class="numeros">
+    <div><b>19</b><span>clubes reais</span></div>
+    <div><b>2</b><span>divisões + Taça Europeia</span></div>
+    <div><b>6</b><span>modos de jogo</span></div>
+    <div><b>0 €</b><span>sempre grátis</span></div>
+  </div>
 </div></header>
 
-<section id="modos"><div class="w">
-  <h2>Modos de jogo</h2>
-  <p class="intro">Quatro jogadores de campo e um guarda-redes por equipa, com faltas, cartões, livres diretos, penáltis e fintas. Com uma conta grátis (só alcunha e palavra-passe), as carreiras ficam guardadas na nuvem e os jogos online contam para o ranking.</p>
-  <div class="modos">
-    <div class="modo"><img src="img/jogo.jpg" alt="Partida entre duas equipas" loading="lazy"><div><h3>Jogo rápido</h3><p>Escolhe dois clubes e joga contra o computador ou contra um amigo no mesmo PC.</p></div></div>
-    <div class="modo"><img src="img/online_inicio.jpg" alt="Ecrã do jogo online" loading="lazy"><div><h3>Jogar online</h3><p>Joga contra alguém aleatório ou cria uma sala privada com um código para um amigo.</p></div></div>
-    <div class="modo"><img src="img/carreira_campeonato.jpg" alt="Classificação do modo carreira" loading="lazy"><div><h3>Modo carreira</h3><p>Duas divisões, subidas e descidas e uma Taça Europeia por eliminatórias.</p></div></div>
-    <div class="modo"><img src="img/vida_painel.jpg" alt="Painel da carreira de jogador" loading="lazy"><div><h3>Carreira de jogador</h3><p>Cria o teu jogador, joga só com ele e decide o que acontece na vida dele fora do ringue.</p></div></div>
-    <div class="modo"><img src="img/remate_pov.jpg" alt="Remate na primeira pessoa" loading="lazy"><div><h3>Stickada</h3><p>Remata na primeira pessoa: apontas, carregas a força e tentas enganar o guarda-redes.</p></div></div>
-    <div class="modo"><img src="img/arcade_golo.jpg" alt="Festa do golo" loading="lazy"><div><h3>Festa e repetição</h3><p>Festa a cada golo e o lance outra vez em câmara lenta, como na televisão.</p></div></div>
-    <div class="modo"><img src="img/conquistas.jpg" alt="Ecrã das conquistas" loading="lazy"><div><h3>Conquistas</h3><p>17 medalhas para ganhar, do primeiro golo à Taça Europeia. Com conta, ficam guardadas na nuvem.</p></div></div>
+<section id="novidades" class="alt"><div class="w aparece">
+  <span class="etiqueta">VERSÃO 50</span>
+  <h2>O que há de novo</h2>
+  <p class="intro">Os jogos ficaram mais parecidos com o hóquei a sério: os jogadores cansam-se, o treinador muda a tática e a Taça decide-se nos penáltis.</p>
+  <div class="novas">
+    <div class="cartao"><img src="img/penaltis.jpg" alt="Desempate por penáltis no ringue" loading="lazy"><div><h3>Prolongamento e penáltis</h3><p>Na Taça Europeia um empate dá prolongamento e depois penáltis. Os teus bates na primeira pessoa; os do adversário vês no ringue, com o teu guarda-redes a atirar-se.</p></div></div>
+    <div class="cartao"><img src="img/taticas.jpg" alt="Jogo com as táticas das duas equipas no canto do ecrã" loading="lazy"><div><h3>Táticas durante o jogo</h3><p>Com a tecla Q mudas entre pressão alta, equilibrado e defender. O adversário também muda: a perder arrisca, a ganhar fecha-se atrás.</p></div></div>
+    <div class="cartao"><img src="img/cansaco_substituicoes.jpg" alt="Barras de energia dos jogadores" loading="lazy"><div><h3>Cansaço e substituições</h3><p>O sprint cansa e um jogador cansado fica mais lento. Carrega em B para trocar com alguém do banco, como no hóquei a sério. No intervalo todos descansam.</p></div></div>
+    <div class="cartao"><img src="img/ecra_carregamento.jpg" alt="Ecrã de carregamento do jogo" loading="lazy"><div><h3>Ecrã de carregamento</h3><p>O jogo já não abre de repente: aparece um ecrã com o emblema, uma barra com a bola a rolar e dicas para jogares melhor.</p></div></div>
+  </div>
+  <div class="extra">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg><span><b>Sons reais</b>Passes, remates, postes, apito e público passaram a ser gravações verdadeiras, com o eco de um pavilhão.</span></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Bola de saída</b>O jogo só começa quando jogas a bola, no início de cada parte e depois de cada golo.</span></div>
   </div>
 </div></section>
 
-<section id="instalar"><div class="w">
+<section id="modos"><div class="w aparece">
+  <h2>Modos de jogo</h2>
+  <p class="intro">Quatro jogadores de campo e um guarda-redes por equipa, com faltas, cartões, livres diretos, penáltis e fintas. Com uma conta grátis (só alcunha e palavra-passe), as carreiras ficam guardadas na nuvem e os jogos online contam para o ranking.</p>
+  <div class="grelha">
+    <div class="cartao"><img src="img/jogo.jpg" alt="Partida entre duas equipas" loading="lazy"><div><h3>Jogo rápido</h3><p>Escolhe dois clubes e joga contra o computador ou contra um amigo no mesmo PC.</p></div></div>
+    <div class="cartao"><img src="img/online_inicio.jpg" alt="Ecrã do jogo online" loading="lazy"><div><h3>Jogar online</h3><p>Joga contra alguém aleatório, cria uma sala privada com um código ou desafia um amigo pela alcunha.</p></div></div>
+    <div class="cartao"><img src="img/carreira_campeonato.jpg" alt="Classificação do modo carreira" loading="lazy"><div><h3>Modo carreira</h3><p>Duas divisões, subidas e descidas e uma Taça Europeia por eliminatórias.</p></div></div>
+    <div class="cartao"><img src="img/vida_painel.jpg" alt="Painel da carreira de jogador" loading="lazy"><div><h3>Carreira de jogador</h3><p>Cria o teu jogador, joga só com ele e decide o que acontece na vida dele fora do ringue.</p></div></div>
+    <div class="cartao"><div class="capa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0V4zM17 6h3a3 3 0 01-3 5M7 6H4a3 3 0 003 5"/></svg></div><div><h3>Equipa de Sonho</h3><p>Escolhe jogadores do campeonato verdadeiro e ganha pontos com o que eles fazem nos jogos reais. Joga numa liga com os teus amigos.</p></div></div>
+    <div class="cartao"><img src="img/remate_pov.jpg" alt="Remate na primeira pessoa" loading="lazy"><div><h3>Stickada</h3><p>Remata na primeira pessoa: apontas, carregas a força e tentas enganar o guarda-redes.</p></div></div>
+    <div class="cartao"><img src="img/arcade_golo.jpg" alt="Festa do golo" loading="lazy"><div><h3>Festa e repetição</h3><p>Festa a cada golo e o lance outra vez em câmara lenta, como na televisão.</p></div></div>
+    <div class="cartao"><img src="img/conquistas.jpg" alt="Ecrã das conquistas" loading="lazy"><div><h3>Conquistas</h3><p>Medalhas para ganhar, do primeiro golo à Taça Europeia. Com conta, ficam guardadas na nuvem.</p></div></div>
+  </div>
+</div></section>
+
+<section id="ranking" class="alt"><div class="w aparece">
+  <span class="etiqueta">AO VIVO</span>
+  <h2>Ranking online</h2>
+  <p class="intro">Os melhores jogadores do StickMania online, tirados agora do servidor do jogo. Ganha jogos online com a tua conta para apareceres aqui.</p>
+  <div class="ranking" id="tabelaRanking"><div class="estado"><span class="rodinha"></span>A ligar ao servidor… (pode demorar até um minuto se estiver a dormir)</div></div>
+  <p class="nota" id="notaRanking"></p>
+</div></section>
+
+<section id="instalar"><div class="w aparece">
   <h2>Como instalar</h2>
   <p class="intro">Não precisas de Python nem de permissões de administrador. Na primeira vez, o jogo propõe um tutorial com 8 missões curtas.</p>
   <ol class="passos">
@@ -121,22 +251,54 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
   <p class="aviso">O aviso do Windows aparece porque o jogo é um projeto escolar e não tem assinatura digital paga. Para desinstalar vai a <b>Definições → Aplicações instaladas</b>. Os teus jogos gravados não se perdem quando instalas uma versão nova.</p>
 </div></section>
 
-<section id="controlos"><div class="w">
+<section id="controlos" class="alt"><div class="w aparece">
   <h2>Controlos</h2>
-  <p class="intro">Também dá para jogar com comando (Xbox, PlayStation e outros).</p>
-  <div class="teclas">
+  <p class="intro">Joga com o teclado ou com um comando (Xbox, PlayStation e outros). Podes ver tudo também nas definições do jogo.</p>
+  <div class="separadores" role="tablist">
+    <button role="tab" aria-selected="true" data-sep="teclado">Teclado</button>
+    <button role="tab" aria-selected="false" data-sep="comando">Comando</button>
+  </div>
+  <div class="teclas" id="teclado">
     <div class="tecla"><kbd>WASD</kbd> Mover o jogador</div>
-    <div class="tecla"><kbd>X</kbd> Rematar</div>
+    <div class="tecla"><kbd>SHIFT</kbd> Sprint</div>
     <div class="tecla"><kbd>Z</kbd> Passar</div>
-    <div class="tecla"><kbd>SHIFT</kbd> Acelerar</div>
+    <div class="tecla"><kbd>X</kbd> Rematar</div>
     <div class="tecla"><kbd>V</kbd> Finta</div>
     <div class="tecla"><kbd>F</kbd> Roleta</div>
     <div class="tecla"><kbd>C</kbd> Trocar de jogador</div>
+    <div class="tecla nova"><kbd>B</kbd> Substituição</div>
+    <div class="tecla nova"><kbd>Q</kbd> Mudar a tática</div>
     <div class="tecla"><kbd>ESC</kbd> Pausa</div>
+  </div>
+  <div class="teclas" id="comando" hidden>
+    <div class="tecla"><kbd>Stick</kbd> Mover o jogador</div>
+    <div class="tecla"><kbd>RT</kbd> Sprint</div>
+    <div class="tecla"><kbd>A</kbd> Passar</div>
+    <div class="tecla"><kbd>B</kbd> Rematar</div>
+    <div class="tecla"><kbd>Y</kbd> Finta</div>
+    <div class="tecla"><kbd>LB</kbd> Roleta</div>
+    <div class="tecla"><kbd>X</kbd> Trocar de jogador</div>
+    <div class="tecla nova"><kbd>LT</kbd> Substituição</div>
+    <div class="tecla nova"><kbd>RB</kbd> Mudar a tática</div>
+    <div class="tecla"><kbd>START</kbd> Pausa</div>
   </div>
 </div></section>
 
-<section class="final"><div class="w">
+<section id="perguntas"><div class="w aparece">
+  <h2>Perguntas frequentes</h2>
+  <p class="intro">As dúvidas mais comuns de quem instala o jogo.</p>
+  <div class="faq">
+    <details><summary>O jogo é mesmo grátis?</summary><p>Sim. É um projeto escolar (PAP) e não tem compras nem anúncios.</p></details>
+    <details><summary>Preciso de internet para jogar?</summary><p>Não. O jogo rápido, a carreira e a carreira de jogador funcionam sem internet. Só o jogo online, o ranking, a Equipa de Sonho e as gravações na nuvem precisam de ligação.</p></details>
+    <details><summary>Porque é que o Windows diz que protegeu o computador?</summary><p>Porque o instalador não tem uma assinatura digital paga, como acontece com quase todos os projetos de escola. Carrega em «Mais informações» e «Executar mesmo assim».</p></details>
+    <details><summary>O jogo online demora a ligar. É normal?</summary><p>Sim, às vezes. O servidor é grátis e adormece quando ninguém joga. A primeira ligação pode demorar até um minuto; depois é rápido.</p></details>
+    <details><summary>Perco as carreiras se instalar uma versão nova?</summary><p>Não. Os jogos ficam gravados à parte do jogo. Se tiveres conta, ficam também guardados na nuvem e podes continuar noutro computador.</p></details>
+    <details><summary>A conta pede dados pessoais?</summary><p>Não. Só uma alcunha e uma palavra-passe. Vê a <a href="privacidade.html">política de privacidade</a>.</p></details>
+    <details><summary>Funciona em Mac ou telemóvel?</summary><p>Por agora só em Windows 10 e 11.</p></details>
+  </div>
+</div></section>
+
+<section class="final alt"><div class="w">
   <h2>Pronto para jogar?</h2>
   <p class="intro">É grátis e instala-se em menos de um minuto.</p>
   <a class="botao" href="https://github.com/RafaelSilveira23/Stickmaniapap/raw/main/download/StickMania-Instalar.exe" download>
@@ -147,7 +309,101 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
 <footer><div class="w">
   StickMania — Projeto PAP 2026/2027 feito por Rafael da Hora Silveira e Vasco Andreia.<br>
   Curso Profissional de Técnico de Gestão e Programação de Sistemas Informáticos.<br>
-  <a href="privacidade.html">Política de privacidade</a>
+  <a href="privacidade.html">Política de privacidade</a> &nbsp;•&nbsp; Os sons reais são gravações CC0 do Freesound e da Kenney.
 </div></footer>
+
+<div class="lupa" id="lupa" role="dialog" aria-label="Imagem em grande"><img alt=""><p></p></div>
+
+<script>
+// Menu no telemóvel
+const btn = document.querySelector('.menu-btn'), links = document.querySelector('nav .links');
+btn.addEventListener('click', () => { const a = links.classList.toggle('aberto'); btn.setAttribute('aria-expanded', a); });
+links.addEventListener('click', e => { if (e.target.tagName === 'A') { links.classList.remove('aberto'); btn.setAttribute('aria-expanded', false); } });
+
+// Separadores teclado / comando
+document.querySelectorAll('.separadores button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.separadores button').forEach(o => o.setAttribute('aria-selected', o === b));
+  document.getElementById('teclado').hidden = b.dataset.sep !== 'teclado';
+  document.getElementById('comando').hidden = b.dataset.sep !== 'comando';
+}));
+
+// Clicar numa imagem abre-a em grande
+const lupa = document.getElementById('lupa');
+document.querySelectorAll('.cartao img').forEach(img => img.addEventListener('click', () => {
+  lupa.querySelector('img').src = img.src;
+  lupa.querySelector('p').textContent = img.alt;
+  lupa.classList.add('aberta');
+}));
+lupa.addEventListener('click', () => lupa.classList.remove('aberta'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lupa.classList.remove('aberta'); });
+
+// As secções aparecem ao descer a página
+const obs = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) { e.target.classList.add('visto'); obs.unobserve(e.target); }
+}), { threshold: .08 }) : null;
+document.querySelectorAll('.aparece').forEach(el => obs ? obs.observe(el) : el.classList.add('visto'));
+
+// Ao vivo: quantos jogadores estão online e o ranking, perguntados ao servidor do jogo
+// VERSAO tem de ser a de jogo/multijogador/rede.py; se o servidor disser que é outra, tenta as seguintes
+const SERVIDOR = 'wss://stickmania-eu.onrender.com';
+let VERSAO = 5;
+const aoVivo = document.getElementById('aoVivo'), tabela = document.getElementById('tabelaRanking');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function mostrarOnline(c) {
+  const online = Math.max(0, (c.online || 0) - 1);       // tira esta página da conta
+  const aJogar = c.a_jogar || 0;
+  aoVivo.classList.add('ligado');
+  aoVivo.querySelector('span').innerHTML = online === 0
+    ? 'Servidor online <b>•</b> ninguém a jogar agora'
+    : `<b>${online}</b> ${online === 1 ? 'jogador' : 'jogadores'} online agora` + (aJogar ? ` • <b>${aJogar}</b> em jogo` : '');
+}
+
+function mostrarRanking(lista) {
+  lista = (lista || []).filter(p => p.jogos > 0).slice(0, 10);
+  if (!lista.length) {
+    tabela.innerHTML = '<div class="estado">Ainda ninguém jogou online com conta. Podes ser o primeiro!</div>';
+    return;
+  }
+  tabela.innerHTML = '<table><thead><tr><th>#</th><th>Jogador</th><th class="n">Pontos</th><th class="n esconde">Jogos</th><th class="n">V-E-D</th><th class="n esconde">Golos</th></tr></thead><tbody>' +
+    lista.map((p, i) => `<tr><td class="pos">${i + 1}</td><td>${esc(p.alcunha)}</td><td class="n pts">${p.pontos}</td><td class="n esconde">${p.jogos}</td><td class="n">${p.vitorias}-${p.empates}-${p.derrotas}</td><td class="n esconde">${p.golos_marcados}:${p.golos_sofridos}</td></tr>`).join('') +
+    '</tbody></table>';
+  document.getElementById('notaRanking').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-PT', {hour: '2-digit', minute: '2-digit'}) + '.';
+}
+
+function semServidor() {
+  aoVivo.querySelector('span').textContent = 'Não deu para ver quem está online agora';
+  if (!tabela.querySelector('table'))
+    tabela.innerHTML = '<div class="estado">O servidor não respondeu. Tenta outra vez daqui a um minuto.</div>';
+}
+
+function ligar(tentativas = 4) {
+  let ws, respondeu = false, outraVersao = false;
+  try { ws = new WebSocket(SERVIDOR); } catch (e) { semServidor(); return; }
+  const limite = setTimeout(() => { if (!respondeu) { semServidor(); try { ws.close(); } catch (e) {} } }, 75000);
+  ws.onopen = () => {
+    ws.send(JSON.stringify({t: 'ola', versao: VERSAO}));
+    ws.send(JSON.stringify({t: 'ranking', pedido: 1}));
+  };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.t === 'erro' && m.erro === 'versao') { outraVersao = true; return; }
+    if (m.t === 'contagem') mostrarOnline(m);
+    if (m.t === 'resposta' && m.pedido === 1) {
+      respondeu = true; clearTimeout(limite);
+      if (m.ok) mostrarRanking(m.lista);
+      else tabela.innerHTML = `<div class="estado">${esc(m.erro || 'O ranking não está disponível agora.')}</div>`;
+      setTimeout(() => ws.close(), 500);              // não fica ligado: não conta como jogador
+    }
+  };
+  ws.onclose = () => {
+    if (respondeu) return;
+    clearTimeout(limite);
+    if (outraVersao && tentativas > 0) { VERSAO++; ligar(tentativas - 1); }
+    else semServidor();
+  };
+}
+ligar();
+</script>
 </body>
 </html>

@@ -229,13 +229,13 @@ class CarreiraJogador:
                 "assistencias": est.get("assistencias", 0), "g_eu": g_eu, "g_adv": g_adv, "simulado": simulado}
 
     def registar_jogo(self, g_eu: int, g_adv: int, est: dict, marcadores_eu=None, marcadores_adv=None,
-                      semente: int | None = None) -> dict:
+                      semente: int | None = None, penaltis=None) -> dict:
         """Grava um jogo jogado: o resultado (no campeonato) e a atuação do jogador. Devolve o resumo."""
         jogo = self.camp.proximo_jogo()
         if jogo is None:
             raise RuntimeError("a época já terminou")
         jornada = self.camp.registar_jogo_do_jogador(g_eu, g_adv, semente, marcadores_eu=marcadores_eu,
-                                                     marcadores_adv=marcadores_adv)
+                                                     marcadores_adv=marcadores_adv, penaltis=penaltis)
         with self.con:
             res = self._gravar_atuacao(jogo["id"], est, g_eu, g_adv, simulado=False)
             res["vida"] = self.vida.depois_do_jogo(True, res["nota"], g_eu, g_adv, res["golos"])

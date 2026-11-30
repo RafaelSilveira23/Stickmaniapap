@@ -56,17 +56,18 @@ DONO_32 = {
     "Marcador e painel do jogo": V, "Estatísticas da partida": V, "Menu principal com mais espaço": V,
     "Jogar com um comando": R, "Faltas, bolas paradas e cartões": R, "Cartões": R,
     "Mais faltas e menos roubos de bola": R, "Livre parado até ser batido": R, "Fintas": R, "Roleta": R,
-    "Guarda-redes melhorado": R, "Dois jogadores no mesmo computador": R, "Site do jogo e Microsoft Store": R,
+    "Guarda-redes melhorado": R, "Dois jogadores no mesmo computador": R, "Site do jogo e Microsoft Store": R, "Site com informação ao vivo": R,
     "Repetição dos golos": R, "Tutorial": V, "Contas, progresso na nuvem e ranking": R,
     "Menos atraso no online e escolha das equipas": R, "Ecrã da conta mais simples": V,
     "Imagem nítida em ecrãs com zoom": R,
+    "Pavilhão mais vivo": R, "Bola de saída": R, "Cansaço e substituições": R, "Táticas durante o jogo": V, "Prolongamento e penáltis": V,
     "Tutorial obrigatório para contas novas": R,
     "Conquistas": V,
     "Equipa de Sonho": V, "Jogos reais da Federação": V, "Pontos de cada jogador": V,
     "Ligas, mercado e cláusulas": V, "Cinco de cada jornada": V,
     "Voltar a ligar no jogo online": R, "Desafios que não chegavam": R,
     "Gráficos": R,
-    "Sons": V, "Sons no jogo": V, "Cânticos dos clubes": V, "Cânticos no jogo": V,
+    "Sons": V, "Sons no jogo": V, "Sons reais": V, "Cânticos dos clubes": V, "Cânticos no jogo": V,
     "Estilo arcade": R, "Tempo de jogo e ecrã a tremer": R,
     "Remate na primeira pessoa": R, "Perspetiva na primeira pessoa": R, "Guarda-redes no remate": R,
     "Modo teste": R, "Remate em movimento": R, "Defesas no ecrã": R, "Defesas do tamanho certo": R,
@@ -75,7 +76,7 @@ DONO_32 = {
     "Carreira de jogador": V, "Nota e evolução": V, "Base de dados da carreira de jogador": V,
     "A vida do jogador": V, "Eventos e atividades": V, "Como a vida mexe no hóquei": V,
     "Pessoas e relações": V, "Escolhas com consequências": V, "Bens e conquistas": V,
-    "Menus com o mesmo estilo": V, "Transições entre ecrãs": V,
+    "Menus com o mesmo estilo": V, "Transições entre ecrãs": V, "Ecrã de carregamento": V,
     "Otimização": R, "Arranque sem consola": R, "Limpeza do repositório": C,
     "Jogo online": R, "Anfitrião com autoridade": R, "Comunicação": R, "Diferenças no jogo online": R,
     "Servidor do jogo": R, "Emparelhamento aleatório e salas privadas": R,
@@ -91,23 +92,23 @@ DONO_34 = {
     "Pontaria com o rato": R, "Sprites": R, "Cabelo igual em todos os frames": R,
     "Bola presa e jogadores colados": R,
     "Colisões e IA com comportamentos estranhos": C, "Bola e guarda-redes": R,
-    "Porquê SQLite": V, "Regras do modo carreira": V, "Porquê eliminatórias de um só jogo": V, "Porquê sons sintetizados": V, "Porquê cânticos feitos por código": V, "Flash branco no remate": R,
+    "Porquê SQLite": V, "Regras do modo carreira": V, "Porquê eliminatórias de um só jogo": V, "Porquê gravações reais": V, "Porquê cânticos feitos por código": V, "Flash branco no remate": R,
     "Quatro jogadores de campo": V, "Afinar a simulação com dados": V,
     "Porquê um anfitrião com autoridade": R, "Porquê uma aplicação com um servidor próprio": R, "Quem decide a stickada no online": R,
-    "Dados reais sem uma API": V,
+    "Dados reais sem uma API": V, "Porquê trocar só os dados do jogador": R, "Táticas afinadas a medir": V,
 }
 
 # Tabela da divisão de tarefas (secção 5.4)
 DIVISAO = [
-    ("Inteligência artificial dos jogadores", "ai.py", V),
-    ("Menus, interface e tutorial", "menu.py, ui.py, componentes.py, graficos.py, tutorial.py", V),
-    ("Sons e cânticos dos clubes", "sons.py, canticos.py", V),
+    ("Inteligência artificial dos jogadores e táticas", "ai.py, taticas.py", V),
+    ("Menus, interface e tutorial", "menu.py, ui.py, componentes.py, graficos.py, carregamento.py, tutorial.py", V),
+    ("Sons e cânticos dos clubes", "sons.py, canticos.py, preparar_sons.py", V),
     ("Base de dados (SQLite)", "carreira.py, carreira_jogador.py (parte da base de dados)", V),
     ("Carreira de jogador e vida do jogador", "carreira_jogador.py, carreira_jogador_menu.py, vida.py", V),
     ("Equipa de Sonho (fantasy online com os jogos reais da Federação)",
      "sonho_menu.py, servidor/fpp.py, servidor/liga_fantasy.py", V),
     ("Remate na primeira pessoa e modo teste", "remate_pov.py, pavilhao_pov.py", R),
-    ("Física da bola e dos jogadores, regras", "ball.py, player.py, baliza.py", R),
+    ("Física da bola e dos jogadores, regras, cansaço e substituições", "ball.py, player.py, baliza.py, substituicoes.py", R),
     ("Fintas, guarda-redes (movimento e estiradas), comando e dois jogadores",
      "fintas.py, goalkeeper.py, comando.py, dois_jogadores.py", R),
     ("Site do jogo e pacote da Microsoft Store", "site/, construir_msix.py", R),
@@ -116,7 +117,7 @@ DIVISAO = [
      "rede.py, online.py, online_menu.py, servidor/servidor.py, construir_app.py, instalador.py", R),
     ("Contas, progresso na nuvem e ranking online", "servidor/contas.py, conta.py, conta_menu.py", R),
     ("Modo carreira (divisões, Taça Europeia e simulação) e estatísticas da partida",
-     "carreira.py, carreira_menu.py, team.py", V),
+     "carreira.py, carreira_menu.py, team.py, desempate.py", V),
     ("Faltas, cartões e bolas paradas", "faltas.py", R),
     ("Estilo arcade, repetição dos golos, otimização e arranque sem consola",
      "efeitos.py, repeticao.py, fontes.py, main.py, jogar.vbs", R),
@@ -186,9 +187,10 @@ RESUMO = {
         ("Menus, interface e sons.", "O menu principal tem botões grandes com ícone e as definições "
          "(teclas, ecrã inteiro, estilo arcade e volume) ficam gravadas num ficheiro JSON. Todos os ecrãs "
          "usam as mesmas peças (painel de vidro e botões com ícone, em componentes.py), a pausa e o fim de "
-         "jogo mostram o jogo desfocado por trás e há transições suaves entre ecrãs. Os 14 sons (apito, "
-         "tacadas, tabela, poste, público e buzina do golo) são criados por síntese em sons.py, a partir "
-         "de ondas sinusoidais e ruído, sem ficheiros de fora. Para quem joga pela primeira vez há um "
+         "jogo mostram o jogo desfocado por trás e há transições suaves entre ecrãs. Os sons do jogo (apito, "
+         "tacadas, tabela, poste, defesas, público, vaias, patins e buzina do golo) são gravações reais "
+         "com licença CC0, cortadas e equilibradas por preparar_sons.py, com várias versões de cada pancada; "
+         "se faltarem, sons.py cria-os por síntese, a partir de ondas sinusoidais e ruído. Para quem joga pela primeira vez há um "
          "tutorial com oito missões curtas (tutorial.py)."),
         ("Carreira de jogador.", "O utilizador cria o seu jogador e joga a época só com ele, com uma nota "
          "em cada jogo e propostas de outros clubes no fim. Fora do rinque tem uma vida (vida.py): forma, "

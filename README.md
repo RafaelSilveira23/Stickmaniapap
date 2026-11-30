@@ -50,7 +50,7 @@ Também dá para jogar com um comando (Xbox, PlayStation ou compatível).
 | **Partida** | Física da bola e dos jogadores, IA com 3 níveis, guarda-redes que sai da baliza e se atira à bola, faltas com livres, penáltis, livres diretos e cartões, fintas e roleta, remate na primeira pessoa (stickada) |
 | **Modos** | Jogo rápido, modo carreira (2 divisões, subidas e descidas, Taça Europeia, jogos simulados), carreira de jogador com a vida fora do rinque, Equipa de Sonho (fantasy online: os jogadores reais do Campeonato Placard ganham pontos com os jogos verdadeiros, lidos do portal da Federação; ligas privadas com código, leilões diários, cláusulas e propostas), modo teste, tutorial com 8 missões, dois jogadores no mesmo PC |
 | **Online** | Jogo aleatório, sala privada com código e desafios pela alcunha; contas (alcunha + palavra-passe), carreiras guardadas na nuvem e ranking com pontos |
-| **Apresentação** | Câmara em perspetiva como na televisão, marcador e estatísticas, estilo arcade, repetição dos golos em câmara lenta, sons e cânticos dos clubes criados no código |
+| **Apresentação** | Câmara em perspetiva como na televisão, marcador e estatísticas, estilo arcade, repetição dos golos em câmara lenta, reflexos no piso, público que festeja os golos com flashes e luzes dos projetores, sons e cânticos dos clubes criados no código |
 | **Conquistas** | 17 medalhas (primeiro golo, hat-trick, roleta que dá golo, stickada, goleada, vitória online, subida de divisão, campeão, Taça Europeia...), com mensagem ao ganhar e guardadas na nuvem com a conta |
 | **Clubes** | 19 clubes (1.ª e 2.ª divisão portuguesas e 4 espanhóis) com emblemas, planteis e equipamentos com as cores de cada um |
 
@@ -95,6 +95,8 @@ stickmaniapap/
 |---|---|---|
 | `partida/` | `ball.py`, `player.py`, `goalkeeper.py`, `ai.py` | Bola, jogadores, guarda-redes e inteligência artificial |
 | | `faltas.py`, `fintas.py`, `remate_pov.py`, `pavilhao_pov.py` | Faltas e cartões, fintas, remate na primeira pessoa |
+| | `desempate.py` | Prolongamento e penáltis nos jogos a eliminar da Taça Europeia |
+| | `substituicoes.py`, `taticas.py` | Cansaço, banco e substituições (tecla B); táticas da equipa (tecla Q) |
 | | `rink.py`, `baliza.py`, `camera.py`, `animation.py` | Ringue, balizas, câmara em perspetiva e animações |
 | | `efeitos.py`, `repeticao.py`, `comando.py` | Estilo arcade, repetição dos golos e comando |
 | `modos/` | `carreira.py`, `carreira_menu.py` | Modo carreira (base de dados SQLite, simulação, Taça Europeia) |
@@ -107,7 +109,7 @@ stickmaniapap/
 | | `conquistas_menu.py` | Ecrã das conquistas e o botão da taça no menu principal |
 | `multijogador/` | `rede.py`, `online.py`, `online_menu.py` | Ligação ao servidor e jogo online |
 | | `conta.py`, `conta_menu.py` | Conta do jogador, progresso na nuvem e ranking |
-| `som/` | `sons.py`, `canticos.py` | Sons criados por síntese e cânticos dos clubes |
+| `som/` | `sons.py`, `canticos.py` | Sons reais (CC0, em `recursos/sons/reais`) e cânticos dos clubes |
 
 As subpastas são só para organizar: o `caminhos.py` junta-as ao caminho do Python, por isso cada ficheiro
 importa os outros só pelo nome (por exemplo `import comando`).
@@ -144,6 +146,7 @@ importa os outros só pelo nome (por exemplo `import comando`).
 | `python ferramentas/construir/construir_msix.py` | Cria o pacote da Microsoft Store (ver `docs/loja`) |
 | `python ferramentas/analise/analise_simulacao.py` | Simula 400 épocas e verifica se os resultados são realistas |
 | `python ferramentas/analise/medir_jogabilidade.py jogo` | Joga partidas IA contra IA e conta golos, faltas e problemas |
+| `python ferramentas/som/preparar_sons.py <pasta>` | Corta e equilibra as gravações reais (CC0) e grava os sons em `jogo/recursos/sons/reais` |
 | `python docs/relatorio/gerar_individuais.py --pdf` | Gera os dois relatórios individuais a partir do conjunto |
 | `python servidor/servidor.py` | Servidor online no próprio PC (para testar: `set STICKMANIA_SERVIDOR=ws://localhost:8765`) |
 

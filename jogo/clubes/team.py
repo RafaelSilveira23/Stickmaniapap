@@ -214,6 +214,25 @@ PLANTEIS = {
 # Posição e número da camisola de cada lugar da formação (o 1 é sempre do guarda-redes)
 POSICOES_FORMACAO = [("avancado", 10), ("medio", 7), ("medio", 8), ("defesa", 4)]
 
+# Banco: dois jogadores de campo suplentes por clube (nome, número). Nos clubes portugueses são
+# jogadores reais da época 2026/27, tirados das fichas de jogo da Federação (os que jogaram mais e
+# não são titulares no jogo nem guarda-redes). Os outros clubes têm suplentes genéricos.
+BANCOS = {
+    "fc_porto":       [("Rafa", 9), ("César Carballeira", 50)],
+    "benfica":        [("João Rodrigues", 9), ("José Miranda", 3)],
+    "sporting":       [("F. Navarro", 33), ("Barata", 88)],
+    "oc_barcelos":    [("Ivan Fuster", 97), ("Lucas Santos", 75)],
+    "ud_oliveirense": [("Nanu Castro", 22), ("João Almeida", 24)],
+    "valongo":        [("Henrique Magalhães", 88), ("Marcos Blanqué", 55)],
+    "riba_dave":      [("Daniel Pinheiro", 44), ("Gonçalo Machado", 78)],
+}
+
+
+def obter_banco(equipa_id: str) -> list:
+    """Os suplentes de campo de uma equipa: [(nome, número), (nome, número)]."""
+    equipa_id = EQUIPAS_ALIASES.get(equipa_id, equipa_id)
+    return list(BANCOS.get(equipa_id, [("Suplente 1", 2), ("Suplente 2", 9)]))
+
 
 def obter_plantel(equipa_id: str) -> dict:
     """

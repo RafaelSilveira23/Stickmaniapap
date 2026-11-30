@@ -96,6 +96,18 @@ _CENTRO_Y = RINK_Y + RINK_H / 2
 _CENTRO_X = RINK_X + RINK_W / 2
 
 
+# Táticas da equipa (a tecla Q muda a do jogador; o treinador do computador muda a dele, ver taticas.py)
+#   avanco : quanto a formação sobe (+) ou recua (-) em relação ao normal, em px
+#   pressao: quantos jogadores vão ao portador da bola (na pressão alta a cobertura fica encostada
+#            e o terceiro marca um adversário)
+TATICAS = {
+    "pressao":     {"nome": "PRESSÃO ALTA", "avanco": 45,  "pressao": 1},
+    "equilibrado": {"nome": "EQUILIBRADO",  "avanco": 0,   "pressao": 1},
+    "defender":    {"nome": "DEFENDER",     "avanco": -90, "pressao": 1},
+}
+ORDEM_TATICAS = ("equilibrado", "pressao", "defender")
+
+
 def _dist(ax, ay, bx, by):
     return math.hypot(ax - bx, ay - by)
 
@@ -150,6 +162,8 @@ class AgentIA:
         self.linha_prop = baliza_propria.right if self.sentido > 0 else baliza_propria.left
         self.baliza_y = baliza_adversaria.centery
         self.meia_boca = baliza_adversaria.height / 2
+
+        self.tatica = "equilibrado"     # ver TATICAS
 
         # Pequena variação para cada jogador não fazer exatamente o mesmo
         self._offset_y = random.uniform(-18, 18)
@@ -346,10 +360,32 @@ class AgentIA:
         d_baliza = max(1.0, _dist(px, py, gx, gy))
         ux, uy = (gx - px) / d_baliza, (gy - py) / d_baliza
 
-        if ordem == 0:
+        tatica = self.tatica
+        no_nosso_meio = (px - _CENTRO_X) * self.sentido < 0
+        if tatica == "defender" and ordem == 0 and not no_nosso_meio:
+            # Defender: não sai a pressionar no meio-campo deles; fecha o caminho à frente da área
+            d = min(260, d_baliza * 0.6)
+            self._mover_para(px + ux * d, py + uy * d, self.cfg.get("vel_normal", VEL_NORMAL), colegas, None)
+        elif ordem == 0:
             # Pressão: vai ao portador pelo lado da baliza (assim tapa o caminho e disputa a bola)
             self._mover_para(px + ux * 14, py + uy * 14, self.cfg.get("vel_sprint", VEL_SPRINT),
                              colegas, None, chegar=False)
+        elif tatica == "pressao" and ordem == 1:
+            # Pressão alta: a cobertura fica encostada (70 px) e a correr, pronta a roubar a bola
+            d = min(70, d_baliza * 0.45)
+            self._mover_para(px + ux * d, py + uy * d, self.cfg.get("vel_sprint", VEL_SPRINT),
+                             colegas, None)
+        elif tatica == "pressao" and ordem == 2 and self.papel != "defesa":
+            # Pressão alta: o terceiro marca o adversário livre mais perto (corta a linha de passe)
+            livres = [a for a in adversarios if a is not portador]
+            if livres:
+                alvo = min(livres, key=lambda a: _dist(a.pos_x, a.pos_y, j.pos_x, j.pos_y))
+                mx, my = (alvo.pos_x + px) / 2, (alvo.pos_y + py) / 2
+                tx, ty = alvo.pos_x * 0.7 + mx * 0.3, alvo.pos_y * 0.7 + my * 0.3
+                self._mover_para(tx, ty, self.cfg.get("vel_normal", VEL_NORMAL), colegas, None)
+            else:
+                tx, ty = self._posicao_tatica(bola.pos_x, bola.pos_y, atacar=False)
+                self._mover_para(tx, ty, self.cfg.get("vel_defesa", VEL_DEFESA), colegas, None)
         elif ordem == 1:
             # Cobertura: fica entre o portador e a baliza, a ~110 px do portador
             d = min(110, d_baliza * 0.55)
@@ -442,7 +478,15 @@ class AgentIA:
             recuo = {"avancado": 60, "medio": 90, "defesa": 50}.get(self.papel, 60)
             x -= s * recuo
             # Na defesa, aproxima-se do meio (fecha o caminho para a baliza)
-            y = y * 0.75 + self.baliza_y * 0.25
+            fecha = 0.45 if self.tatica == "defender" else 0.25
+            y = y * (1 - fecha) + self.baliza_y * fecha
+        # Tática: a formação toda sobe (pressão alta) ou recua (defender)
+        avanco_t = TATICAS.get(self.tatica, TATICAS["equilibrado"])["avanco"]
+        if self.tatica == "pressao" and self.papel == "defesa" and not atacar:
+            avanco_t = 10                        # na pressão alta o defesa fica quase no sítio (guarda a baliza)
+        x += s * avanco_t
+        if atacar and self.tatica == "defender" and self.papel == "defesa":
+            x -= s * 90                          # a defender, o defesa não sobe no ataque
         # Nunca para lá da linha de golo adversária nem para trás da nossa
         lim_atq = self.linha_adv - s * 70
         lim_def = self.linha_prop + s * 45

@@ -1,7 +1,13 @@
 # -*- coding: utf-8 -*-
 """sons.py - efeitos sonoros do StickMania.
 
-Os sons são criados por síntese (matemática), sem ficheiros de fora:
+Desde a versão 50 o jogo usa gravações reais (licença CC0, livres para qualquer uso), preparadas
+por ferramentas/som/preparar_sons.py e guardadas em recursos/sons/reais: a bola batida com o stick,
+o apito num pavilhão, a buzina do golo, o público do hóquei, os patins no parquet, as vaias...
+Cada som pode ter várias versões (passe_0.wav, passe_1.wav...) e o jogo escolhe uma ao calhas.
+Os créditos estão em recursos/sons/reais/CREDITOS.txt.
+
+Se essa pasta faltar, usam-se os sons antigos, criados por síntese (matemática):
   • apito    - um tom de ~3 kHz com o "trinado" da bolinha do apito (modulação rápida);
   • tacadas  - um estalo curto (ruído) com duas frequências de madeira a desaparecer;
   • tabela   - uma pancada grave (frequência que desce) com um pouco de ruído;
@@ -22,6 +28,7 @@ import pygame
 from caminhos import PASTA_SONS
 # Cânticos dos clubes: um ficheiro por clube (<id do clube>.mp3), feitos com IA (CellCog)
 PASTA_CANTICOS = os.path.join(PASTA_SONS, "canticos")
+PASTA_REAIS = os.path.join(PASTA_SONS, "reais")       # gravações reais (preparar_sons.py)
 TAXA = 22050          # amostras por segundo dos ficheiros .wav
 
 
@@ -283,11 +290,13 @@ def gravar_wav(caminho: str, amostras):
         f.writeframes(b"".join(struct.pack("<h", int(max(-1.0, min(1.0, a)) * 32767)) for a in amostras))
 
 
-def gerar_ficheiros(forcar: bool = False) -> list:
-    """Cria os .wav que faltam (ou todos, se forcar=True). Devolve os nomes criados."""
+def gerar_ficheiros(forcar: bool = False, nomes=None) -> list:
+    """Cria os .wav que faltam (ou todos, se forcar=True); só os de 'nomes', se for dado. Devolve os criados."""
     os.makedirs(PASTA_SONS, exist_ok=True)
     criados = []
     for nome, criar in _receitas().items():
+        if nomes is not None and nome not in nomes:
+            continue
         caminho = os.path.join(PASTA_SONS, nome + ".wav")
         if forcar or not os.path.exists(caminho):
             gravar_wav(caminho, criar())
@@ -306,14 +315,18 @@ class Sons:
     """
 
     # Intervalo mínimo entre dois sons iguais (evita "metralhadora" de pancadas na tabela)
-    INTERVALO = {"tabela": 0.07, "defesa": 0.1, "poste": 0.15, "ui_mover": 0.03, "publico_uh": 2.5}
+    INTERVALO = {"tabela": 0.07, "defesa": 0.1, "poste": 0.15, "ui_mover": 0.03, "publico_uh": 2.5,
+                 "vaias": 6.0}
 
     def __init__(self):
         self.ativo = False
         self.vol_efeitos = 0.8
         self.vol_publico = 0.5
-        self._sons = {}
+        self._sons = {}                # nome -> lista de versões (pygame.mixer.Sound)
         self._ultimo = {}
+        self._ultima_versao = {}       # para não tocar a mesma versão duas vezes seguidas
+        self._canal_patins = None
+        self._nivel_patins = 0.0
         self.gravacao = None        # lista onde se guardam os sons (só no anfitrião de um jogo online)
         self._canal_publico = None
         self._nivel_publico = 0.0      # 0 = desligado, 1 = jogo, valores intermédios nos menus
@@ -333,15 +346,49 @@ class Sons:
                 pygame.mixer.quit()
             pygame.mixer.init(44100, -16, 2, 512)
             pygame.mixer.set_num_channels(24)
-            pygame.mixer.set_reserved(2)                 # canal 0 para o público, 1 para os cânticos
-            gerar_ficheiros()
+            pygame.mixer.set_reserved(3)                 # canais 0 público, 1 cânticos, 2 patins
+            reais = self._carregar_reais()
+            gerar_ficheiros(nomes=[n for n in _receitas() if n not in reais])   # síntese só do que não há gravado
             for nome in _receitas():
-                self._sons[nome] = pygame.mixer.Sound(os.path.join(PASTA_SONS, nome + ".wav"))
+                self._sons[nome] = reais.get(nome) or [pygame.mixer.Sound(os.path.join(PASTA_SONS, nome + ".wav"))]
+            for nome, versoes in reais.items():          # sons que só existem gravados (vaias, patins)
+                self._sons.setdefault(nome, versoes)
             self._canal_publico = pygame.mixer.Channel(0)
             self._canal_cantico = pygame.mixer.Channel(1)
+            self._canal_patins = pygame.mixer.Channel(2)
             self.ativo = True
         except (pygame.error, OSError):
             self.ativo = False
+
+    @staticmethod
+    def _carregar_reais() -> dict:
+        """Gravações reais: nome -> [versões]. 'passe_0.wav' e 'passe_1.wav' são duas versões do 'passe'."""
+        versoes = {}
+        if not os.path.isdir(PASTA_REAIS):
+            return versoes
+        for f in sorted(os.listdir(PASTA_REAIS)):
+            if not f.endswith(".wav"):
+                continue
+            base = f[:-4]
+            nome, _, n = base.rpartition("_")
+            if not (nome and n.isdigit()):
+                nome = base
+            try:
+                versoes.setdefault(nome, []).append(pygame.mixer.Sound(os.path.join(PASTA_REAIS, f)))
+            except pygame.error:
+                pass
+        return versoes
+
+    def _versao(self, nome: str):
+        """Uma das versões do som, ao calhas (nunca a mesma duas vezes seguidas)."""
+        lista = self._sons[nome]
+        if len(lista) == 1:
+            return lista[0]
+        i = random.randrange(len(lista) - 1)
+        if i >= self._ultima_versao.get(nome, -1):
+            i += 1
+        self._ultima_versao[nome] = i
+        return lista[i]
 
     # ------------------------------------------------------------------ #
     def tocar(self, nome: str, volume: float = 1.0, x: float | None = None):
@@ -356,9 +403,11 @@ class Sons:
         if agora - self._ultimo.get(nome, -10) < self.INTERVALO.get(nome, 0.0):
             return
         self._ultimo[nome] = agora
-        canal = self._sons[nome].play()
+        canal = self._versao(nome).play()
         if canal is None:
             return
+        if len(self._sons[nome]) > 1:
+            volume *= random.uniform(0.88, 1.0)          # duas pancadas nunca soam exatamente iguais
         v = max(0.0, min(1.0, volume)) * self.vol_efeitos
         if x is None:
             canal.set_volume(v)
@@ -380,8 +429,26 @@ class Sons:
                 self._canal_publico.fadeout(600)
             return
         if not self._canal_publico.get_busy():
-            self._canal_publico.play(self._sons["publico"], loops=-1, fade_ms=900)
+            self._canal_publico.play(self._sons["publico"][0], loops=-1, fade_ms=900)
         self._canal_publico.set_volume(nivel * self.vol_publico)
+
+    def patins(self, nivel: float):
+        """
+        Rodas dos patins no parquet, em ciclo, mais alto quanto mais depressa os jogadores andam
+        (nivel 0 = parados ou fora do jogo, 1 = todos a correr). Só com as gravações reais.
+        """
+        if not self.ativo or "patins" not in self._sons:
+            return
+        alvo = max(0.0, min(1.0, nivel))
+        # Sobe depressa e desce devagar (o som não "salta" quando os jogadores param)
+        self._nivel_patins += (alvo - self._nivel_patins) * (0.25 if alvo > self._nivel_patins else 0.06)
+        if self._nivel_patins < 0.02:
+            if self._canal_patins.get_busy():
+                self._canal_patins.fadeout(300)
+            return
+        if not self._canal_patins.get_busy():
+            self._canal_patins.play(self._sons["patins"][0], loops=-1, fade_ms=300)
+        self._canal_patins.set_volume(0.55 * self._nivel_patins * self.vol_efeitos)
 
     def definir_volumes(self, efeitos: float, publico: float):
         self.vol_efeitos = max(0.0, min(1.0, efeitos))

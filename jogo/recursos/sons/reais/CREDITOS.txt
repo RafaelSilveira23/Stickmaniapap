@@ -1,0 +1,25 @@
+Sons reais do StickMania (versão 50)
+=====================================
+
+Todas as gravações têm a licença Creative Commons 0 (CC0 1.0, domínio público):
+podem ser usadas, alteradas e distribuídas sem pedir autorização e sem ser obrigatório dar crédito.
+Mesmo assim deixamos aqui de onde vem cada uma, para ficar registado no projeto.
+
+Os ficheiros desta pasta foram cortados, limpos e equilibrados pela ferramenta
+ferramentas/som/preparar_sons.py (é lá que estão os tempos exatos de cada corte).
+
+Freesound (https://freesound.org/s/<número>)
+  218318  "Referee whistle blow, gymnasium"                SpliceSound         -> apito_curto, apito_longo, apito_final
+  707784  "Hockey_ball_hit_with_hockey_stick_1"            TheGreenEyedGhost   -> passe_0..5, remate_0..4
+  702099  "Hockey arena goal horn with crowd applause"     SEF7                -> golo
+  268932  "Crowd reaction at ice hockey match"             icmusic             -> publico, publico_uh_0..1
+  557189  "JM_AMB_INT_Crowd Sport 01 - Booing"             Julien_Matthey      -> vaias_0..1
+  790874  "entrenament patinatge pabelló / roller skating club training"
+                                                           MAPASONORALCOVER    -> patins
+
+Kenney - Impact Sounds 1.0 (https://kenney.nl/assets/impact-sounds), CC0
+  impactPlank_medium                                                           -> tabela_0..4
+  impactMetal_heavy + impactBell_heavy                                         -> poste_0..3
+  impactPunch_heavy + impactSoft_heavy                                         -> defesa_0..3
+
+Os sons dos menus (ui_*) e o da conquista continuam a ser criados pelo próprio jogo (som/sons.py).

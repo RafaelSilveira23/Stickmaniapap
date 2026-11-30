@@ -36,7 +36,7 @@ MAPA = {
              "back": pygame.K_ESCAPE, "lb": pygame.K_q, "rb": pygame.K_e,
              "y": pygame.K_j},
     "jogo": {"a": pygame.K_z, "b": pygame.K_x, "x": pygame.K_c, "y": pygame.K_v, "lb": pygame.K_f,
-             "rb": pygame.K_LSHIFT, "rt": pygame.K_LSHIFT, "lt": pygame.K_LSHIFT,
+             "rb": pygame.K_q, "rt": pygame.K_LSHIFT, "lt": pygame.K_b,
              "start": pygame.K_ESCAPE, "back": pygame.K_ESCAPE},
     "pov": {"a": pygame.K_RETURN, "b": pygame.K_x, "back": pygame.K_ESCAPE},
 }

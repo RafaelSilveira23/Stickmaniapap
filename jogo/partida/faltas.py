@@ -320,7 +320,11 @@ class FaltasMixin:
             if self.bola.dono is not marcador:
                 self._bola_parada = None
                 self._bloquear_marcador(marcador)
+                if bp.get("saida"):
+                    som.tocar("apito_curto")     # o árbitro apita e o jogo começa
                 return False
+            if bp.get("saida") and self._msg_timer > 0:
+                self._msg_timer -= dt            # (o nome das equipas / o golo continuam a desaparecer)
             self._congelar(dt, marcador)
             if marcador is self.jogador_humano and marcador.humano:
                 # O jogador escolhe: passe (Z / A / clique) ou stickada (X / B) - ver handle_events
@@ -431,7 +435,9 @@ class FaltasMixin:
         pygame.draw.rect(fundo, (10, 16, 34, 225), fundo.get_rect(), border_radius=12)
         pygame.draw.rect(fundo, (245, 205, 55, 255), fundo.get_rect(), 2, border_radius=12)
         screen.blit(fundo, caixa)
-        texto(screen, "LIVRE  •  o jogo está parado até bateres a falta", 13, (255, 225, 90),
+        titulo = ("BOLA DE SAÍDA  •  o jogo só começa quando jogares a bola" if bp.get("saida")
+                  else "LIVRE  •  o jogo está parado até bateres a falta")
+        texto(screen, titulo, 13, (255, 225, 90),
               (caixa.centerx, caixa.top + 15))
         texto(screen, opcoes, 13, (230, 238, 255), (caixa.centerx, caixa.top + 35), negrito=False)
 

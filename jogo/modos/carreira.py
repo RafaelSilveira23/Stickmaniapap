@@ -581,7 +581,7 @@ class Campeonato:
             (self.torneio_id, self.liga_do_jogador, n)).fetchall()
 
     def _registar(self, partida_id: int, casa: str, fora: str, gc: int, gf: int, simulado: bool = False,
-                  marc_casa=None, marc_fora=None, rnd: random.Random | None = None):
+                  marc_casa=None, marc_fora=None, rnd: random.Random | None = None, penaltis=None):
         """Grava o resultado de uma partida, os marcadores e atualiza a classificação das duas equipas."""
         if gc < 0 or gf < 0:
             raise ValueError("não pode haver golos negativos")
@@ -589,7 +589,8 @@ class Campeonato:
         comp = self.con.execute("SELECT competicao FROM partida WHERE id = ?", (partida_id,)).fetchone()[0]
         pen_c = pen_f = None
         if comp == EUROPA and gc == gf:
-            pen_c, pen_f = _penaltis(casa, fora, rnd)     # eliminatória empatada: penáltis
+            # Eliminatória empatada: os penáltis jogados (no jogo do jogador) ou simulados
+            pen_c, pen_f = penaltis if penaltis else _penaltis(casa, fora, rnd)
         self.con.execute(
             "UPDATE partida SET golos_casa = ?, golos_fora = ?, jogada = 1, simulado = ?, pen_casa = ?, "
             "pen_fora = ? WHERE id = ? AND jogada = 0", (gc, gf, int(simulado), pen_c, pen_f, partida_id))
@@ -611,7 +612,7 @@ class Campeonato:
 
     def registar_jogo_do_jogador(self, golos_jogador: int, golos_adversario: int,
                                  semente: int | None = None, simulado: bool = False,
-                                 marcadores_eu=None, marcadores_adv=None) -> int:
+                                 marcadores_eu=None, marcadores_adv=None, penaltis=None) -> int:
         """
         Grava o resultado do jogo do jogador (jogado ou simulado) e simula os outros jogos dessa
         ronda (das duas divisões ou da Taça Europeia). Rondas anteriores sem jogos do jogador
@@ -625,9 +626,11 @@ class Campeonato:
         if jogo["casa_id"] == self.equipa_jogador:
             gc, gf = golos_jogador, golos_adversario
             mc, mf = marcadores_eu, marcadores_adv
+            pen = penaltis
         else:
             gc, gf = golos_adversario, golos_jogador
             mc, mf = marcadores_adv, marcadores_eu
+            pen = (penaltis[1], penaltis[0]) if penaltis else None
         rnd = random.Random(semente)
         ronda = jogo["jornada"]
         with self.con:
@@ -637,7 +640,7 @@ class Campeonato:
             # de todas as equipas ser a do início da ronda (igual para todos)
             outros = [(p, self._simular(p["casa_id"], p["fora_id"], rnd)) for p in self._por_jogar(ronda)
                       if not p["do_jogador"]]
-            self._registar(jogo["id"], jogo["casa_id"], jogo["fora_id"], gc, gf, simulado, mc, mf, rnd)
+            self._registar(jogo["id"], jogo["casa_id"], jogo["fora_id"], gc, gf, simulado, mc, mf, rnd, pen)
             for p, (a, b) in outros:
                 self._registar(p["id"], p["casa_id"], p["fora_id"], a, b, True, rnd=rnd)
             self._criar_fases_europa()

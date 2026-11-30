@@ -2,6 +2,7 @@
 """game.py - game loop com IA real, posicionamento tático, mini-mapa e cartão de jogador."""
 import json
 import math
+import time
 import caminhos  # noqa: F401  (junta as subpastas ao sys.path; tem de ser o primeiro)
 import os
 
@@ -14,7 +15,7 @@ os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "1")
 import pygame
 import fontes
 from settings import *
-from rink import Rink
+from rink import Rink, CAM_TOPO, CAM_BASE
 from player import Player
 from ball import Ball
 from ai import AgentIA
@@ -24,12 +25,12 @@ from team import EQUIPAS_LISTA, obter_info_equipa, obter_plantel
 from menu import MenuPrincipal, EcraControlos, TeamSelectMenu, MenuPausa, EcraFimJogo, EcraEscolhaTeste
 from cores import definir_equipamentos, misturar, cor_texto_sobre
 from componentes import COR_DESTAQUE
-from graficos import sombra_suave
+from graficos import sombra_suave, vinheta
 from sons import som
 from efeitos import Efeitos, contornar
 from remate_pov import RematePOV, MEIA_BOCA
 import random
-from carreira import Campeonato, CAMINHO_BD, PASTA_SAVES, FORCA_EQUIPAS
+from carreira import Campeonato, CAMINHO_BD, PASTA_SAVES, FORCA_EQUIPAS, EUROPA
 from carreira_menu import EcraCarreiraEscolha, EcraCampeonato
 from carreira_jogador import CarreiraJogador, CAMINHO_BD_JOGADOR, atributos as atributos_jogador, calcular_nota
 from carreira_jogador_menu import EcraCriarJogador, EcraCarreiraJogador
@@ -44,6 +45,10 @@ from conta_menu import BotaoConta
 from conquistas import ConquistasMixin
 from conquistas_menu import EcraConquistas, BotaoConquistas
 from sonho_menu import SonhoMixin
+from carregamento import EcraCarregamento
+from substituicoes import SubstituicoesMixin
+from taticas import TaticasMixin
+from desempate import DesempateMixin
 import comando
 
 DURACAO_PARTE = 60 * 5   # 5 minutos por parte
@@ -61,9 +66,34 @@ FORMACAO = [
 ]
 CAMINHO_DEFINICOES = os.path.join(PASTA_SAVES, "definicoes.json")
 
+# Gráficos do pavilhão
+ALTURA_REFLEXO = 0.45      # o reflexo no piso tem esta fração da altura do jogador
+ALPHA_REFLEXO  = 125       # transparência do reflexo junto aos patins (0-255); vai a 0 mais abaixo
+FORCA_VINHETA  = 95        # quanto escurecem as bordas do ecrã
+DURACAO_FESTA  = 5.0       # segundos de festa do público depois de um golo
+_cache_mascaras = {}
+
+
+def _mascara_reflexo(largura: int, altura: int, forca: float = 1.0) -> pygame.Surface:
+    """
+    Máscara para multiplicar pelo reflexo: cor da madeira (o reflexo fica quente e mais escuro) e
+    transparência que diminui de cima para baixo.
+    """
+    chave = (largura, altura, forca)
+    if chave not in _cache_mascaras:
+        if len(_cache_mascaras) > 400:
+            _cache_mascaras.clear()
+        coluna = pygame.Surface((1, altura), pygame.SRCALPHA)
+        for y in range(altura):
+            t = y / max(1, altura - 1)
+            coluna.set_at((0, y), (245, 230, 205, int(ALPHA_REFLEXO * forca * (1 - t) ** 1.3)))
+        _cache_mascaras[chave] = pygame.transform.scale(coluna, (largura, altura))
+    return _cache_mascaras[chave]
+
 
 class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoMixin, TutorialMixin,
-           ContaMixin, ConquistasMixin, SonhoMixin):
+           ContaMixin, ConquistasMixin, SonhoMixin, SubstituicoesMixin, TaticasMixin,
+           DesempateMixin):
     def __init__(self):
         pygame.init()
         definicoes = self._ler_definicoes()
@@ -75,6 +105,11 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         # Tipo de passe: "z" (tecla Z, o jogo escolhe o colega) ou "clique" (clicar no colega)
         self.tipo_passe = "clique" if definicoes.get("tipo_passe") == "clique" else "z"
         self.screen = self._criar_janela()
+        pygame.display.set_caption(TITLE)
+        # Ecrã de carregamento: aparece logo e a barra avança a cada parte (carregamento.py)
+        self._carga = EcraCarregamento(self.screen)
+        self._carga.passo(0.05, "A abrir o pavilhão")
+        self._carga.passo(0.12, "A afinar os apitos e a bancada")
 
         # Som (se não houver placa de som, o jogo continua sem som)
         som.iniciar()
@@ -92,8 +127,10 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.equipa_fora_id = "riba_dave"
         self.dificuldade    = "normal"
 
+        self._carga.passo(0.35, "A pintar o ringue")
         self.rink = Rink(equipa_casa=self.equipa_casa_id)
         self.hud  = HUDController()
+        self._carga.passo(0.55, "A chamar os jogadores")
 
         # ── Criar jogadores e agentes IA ─────────────────────────────────
         self._criar_equipas()
@@ -113,9 +150,11 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         # Estados: "menu_principal", "controlos", "menu_selecao", "carreira_escolha",
         #          "carreira" (ecrã do campeonato) ou "jogo"
         self.estado         = "menu_principal"
+        self._carga.passo(0.7, "A carregar a conta e as conquistas")
         self._conta_iniciar()               # conta do jogador e progresso na nuvem (conta.py)
         self._cq_iniciar()                  # conquistas (conquistas.py)
         self._sonho_iniciar()               # modo Equipa de Sonho (sonho_menu.py)
+        self._carga.passo(0.85, "A preparar os menus")
         self.menu_principal = MenuPrincipal(self.screen, self.equipa_casa_id, self.equipa_fora_id,
                                             arena=self.rink._surf)
         self.menu_principal.lista.botoes.append(BotaoConta(self.conta))
@@ -157,6 +196,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.efeitos        = Efeitos()      # estilo arcade (liga/desliga nas Definições)
         self.efeitos.ativo  = self.estilo_arcade
         self._reposicao_pendente = None      # depois de um golo, a festa dura um pouco antes de repor
+        self._saida_pendente = False         # bola de saída a preparar (início, intervalo, depois de um golo)
         self.remate_pov     = None           # ecrã do remate na primeira pessoa (quando está aberto)
         self.modo_teste     = False          # MODO TESTE: treinar contra o guarda-redes
         self.teste_variante = "sozinho"      # "sozinho", "colega" ou "adversario"
@@ -317,6 +357,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
     # ================================================================== #
 
     def run(self):
+        self._fim_carregamento()
         while self.running:
             dt = min(self.clock.tick(FPS) / 1000.0, 0.05)
             self.handle_events()
@@ -331,6 +372,20 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
     # ------------------------------------------------------------------ #
     # Janela e definições                                                  #
     # ------------------------------------------------------------------ #
+
+    def _fim_carregamento(self):
+        """Espera que o jogador carregue numa tecla e o menu aparece com um fade por cima do ecrã de carregamento."""
+        carga, self._carga = self._carga, None
+        if carga is None:
+            return
+        ultima = carga.esperar(self.clock)
+        if ultima is None:
+            self.running = False                  # fechou a janela durante o carregamento
+            return
+        som.tocar("apito_curto", 0.5)
+        self.menu_principal.t = 0.0               # os botões do menu entram a deslizar
+        self._chave_anterior = self._chave_ecra()
+        self._fade = (ultima, pygame.time.get_ticks() / 1000, 0.6)
 
     def _criar_janela(self) -> pygame.Surface:
         """
@@ -411,6 +466,18 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         if nivel != self._nivel_publico:
             self._nivel_publico = nivel
             som.publico(nivel)
+        som.patins(self._ritmo_patins() if nivel == 1.0 else 0.0)
+
+    def _ritmo_patins(self) -> float:
+        """0 a 1: quão depressa andam os jogadores (para o som das rodas no parquet)."""
+        if (not self.jogo_ativo or self.remate_pov is not None or self._repeticao is not None
+                or self._bola_parada is not None):
+            return 0.0
+        jogadores = list(self.todos_jogadores)
+        if not jogadores:
+            return 0.0
+        media = sum(math.hypot(j.vel_x, j.vel_y) for j in jogadores) / len(jogadores)
+        return min(1.0, media / 170.0)
 
     # ------------------------------------------------------------------ #
     # Estatísticas da partida (pausa e fim do jogo)                        #
@@ -791,7 +858,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                     self._registar_jogo_cj()
                 elif acao == "continuar" and self.modo_carreira:
                     jornada = self.carreira.registar_jogo_do_jogador(
-                        self.golos_azul, self.golos_vermelho,
+                        self.golos_azul, self.golos_vermelho, penaltis=self.penaltis_resultado,
                         marcadores_eu=[m["nome"] for m in self.marcadores if m["equipa"] == "azul"],
                         marcadores_adv=[m["nome"] for m in self.marcadores if m["equipa"] == "vermelho"])
                     self.abrir_campeonato(destaque=jornada)
@@ -826,6 +893,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                 continue                             # teclas do tutorial
             if self.dois_jogadores and self._dois_evento(event):
                 continue                             # tecla do jogador 2
+            if (self._desempate is not None and event.type in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN)
+                    and not (event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_p, pygame.K_m))):
+                continue                             # nos penáltis só se joga no ecrã do remate
             if event.type == pygame.QUIT:
                 self.running = False
             elif event.type == pygame.KEYDOWN:
@@ -857,6 +927,10 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                         self._acao_passe()
                 elif event.key == pygame.K_x:
                     self._acao_remate()
+                elif event.key == pygame.K_b:
+                    self._sub_manual()               # substituição (substituicoes.py)
+                elif event.key == pygame.K_q:
+                    self._tatica_tecla("azul")       # tática (taticas.py)
                 elif event.key == pygame.K_v:
                     self._pedir_finta_humano()       # finta (fintas.py)
                 elif event.key == pygame.K_f:
@@ -1344,12 +1418,17 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         if self.remate_pov is not None:
             self.remate_pov.update(dt)
             if self.remate_pov.terminado:
-                if self.online:
+                if self._desempate is not None:
+                    self._desempate_fim_remate()   # penálti do desempate (desempate.py)
+                elif self.online:
                     self._online_fechar_pov()      # anfitrião: aplica o remate de quem rematou
                 elif self._dois_fechar_pov():
                     pass                           # remate do jogador 2
                 else:
                     self._aplicar_remate(self.remate_pov.resultado)
+            return
+        if self._desempate is not None:
+            self._desempate_update(dt)             # desempate por penáltis (desempate.py)
             return
         if self.modo_teste:
             self._update_teste(dt)
@@ -1370,7 +1449,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                 self._msg_timer -= dt_real
             return
 
-        # Penálti / livre direto a preparar: o jogo está parado (faltas.py)
+        if self._saida_pendente:
+            self._preparar_saida()
+        # Bola de saída, livre, penálti ou livre direto: o jogo está parado (faltas.py)
         if self._bola_parada is not None and self._atualizar_bola_parada(dt):
             self._rep_cortar()                 # a repetição não mostra o jogo parado
             return
@@ -1379,6 +1460,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         if self._bola_parada is None:
             self.tempo_restante -= dt
             self._atualizar_suspensos(dt)       # jogadores fora por cartão
+            self._subs_update(dt)               # banco a descansar e trocas do computador
+            self._taticas_update(dt)            # o treinador do computador muda de tática
         if self.tempo_restante <= 0:
             self._fim_de_parte()
             return
@@ -1574,6 +1657,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
 
         # Recriar os jogadores de campo e guarda-redes com as novas equipas
         self._criar_equipas()
+        self._subs_reiniciar()                 # energia cheia e o banco de cada equipa (substituicoes.py)
+        self._taticas_reiniciar()              # as duas equipas começam equilibradas (taticas.py)
+        self._desempate_reiniciar()            # prolongamento e penáltis só nos jogos a eliminar
 
         # Repor bola no centro e dar a posse ao jogador humano
         cx = RINK_X + RINK_W // 2
@@ -1596,7 +1682,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.efeitos.reiniciar()
         self._reposicao_pendente = None
         self._dono_anterior = None
-        som.tocar("apito_curto")                # apito de início
+        self._saida_pendente = True             # começa com a bola de saída (o apito é quando se joga a bola)
+        if self.online:
+            som.tocar("apito_curto")            # online o jogo começa logo
         som.comecar_canticos(casa_id, fora_id)  # a bancada vai cantando os cânticos dos dois clubes
         self.stats_jogo = self._stats_a_zero()
 
@@ -1634,6 +1722,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._falta_timer    = 2.2
         self._falta_ativa    = True
         som.tocar("apito_curto")
+        if infrator.equipa == "vermelho" or gravidade != "normal":
+            som.tocar("vaias", 0.55 if gravidade == "normal" else 0.8)   # a bancada (da casa) assobia
 
         # Incrementar faltas da equipa infratora
         if infrator.equipa == "azul":
@@ -1858,6 +1948,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._jornada_carreira = Campeonato.nome_ronda_curto(jogo)
         self.iniciar_partida(eu, adversario, dificuldade=camp.dificuldade)
         self.modo_carreira = True
+        self.eliminatoria = jogo["competicao"] == EUROPA   # empate: prolongamento e penáltis
         if not em_casa:
             # Jogo fora: joga-se no pavilhão do adversário (emblema e cores do ringue dele)
             self.rink.definir_equipa_casa(adversario)
@@ -1911,6 +2002,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._jornada_carreira = Campeonato.nome_ronda_curto(jogo)
         self.iniciar_partida(eu, adversario, dificuldade="normal")
         self.modo_carreira = True          # o resultado conta: sem "reiniciar" nem trocar de equipa
+        self.eliminatoria = jogo["competicao"] == EUROPA   # empate: prolongamento e penáltis
         if not em_casa:
             self.rink.definir_equipa_casa(adversario)
         self._preparar_jogador_cj(a)
@@ -2019,7 +2111,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
     def _registar_jogo_cj(self):
         """Fim de um jogo da carreira de jogador: grava o resultado e a atuação e volta ao painel."""
         resumo = self.carreira_jog.registar_jogo(
-            self.golos_azul, self.golos_vermelho, dict(self.stats_jogador),
+            self.golos_azul, self.golos_vermelho, dict(self.stats_jogador), penaltis=self.penaltis_resultado,
             marcadores_eu=[m["nome"] for m in self.marcadores if m["equipa"] == "azul"],
             marcadores_adv=[m["nome"] for m in self.marcadores if m["equipa"] == "vermelho"])
         self.abrir_carreira_jogador(aviso=resumo)
@@ -2132,6 +2224,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
     # ------------------------------------------------------------------ #
 
     def _golo(self, equipa: str):
+        self._t_golo = time.perf_counter()     # o público festeja durante uns segundos
         info_casa = obter_info_equipa(self.equipa_casa_id)
         info_fora = obter_info_equipa(self.equipa_fora_id)
         # Marcador: o último jogador da equipa que marcou a tocar na bola
@@ -2229,6 +2322,31 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         # Repor guarda-redes (no centro da baliza, de pé)
         self.gr_azul.repor()
         self.gr_vermelho.repor()
+        self._saida_pendente = True             # o jogo fica parado até se jogar a bola de saída
+
+    def _preparar_saida(self):
+        """
+        Bola de saída: o jogo (e o relógio) fica parado até quem tem a bola no meio-campo a jogar,
+        com um passe ou uma stickada. Funciona como um livre (faltas.py). A IA joga-a ao fim de
+        um instante. É preparada no primeiro frame do jogo, depois de cada modo escolher quem controlas.
+        """
+        self._saida_pendente = False
+        dono = self.bola.dono
+        if self.online or self.modo_teste or dono is None or self._bola_parada is not None:
+            return
+        self._bola_parada = {"tipo": "livre", "saida": True, "marcador": dono, "t": 0.0,
+                             "pos": (dono.pos_x, dono.pos_y), "defesa": "vermelho" if dono.equipa == "azul" else "azul",
+                             "espera": random.uniform(1.4, 2.0)}
+        # Fica virado para o colega mais perto (o anel amarelo mostra logo a quem vai o passe)
+        colegas = [c for c in (self.equipa_azul if dono.equipa == "azul" else self.equipa_vermelha) if c is not dono]
+        if colegas:
+            c = min(colegas, key=lambda c: math.hypot(c.pos_x - dono.pos_x, c.pos_y - dono.pos_y))
+            v = pygame.math.Vector2(c.pos_x - dono.pos_x, c.pos_y - dono.pos_y)
+            if v.length_squared() > 0:
+                dono.vetor_direcao = v.normalize()
+                dono._olhar_para(dono.vetor_direcao)
+        if dono.equipa == "vermelho" and self._msg_timer <= 0:
+            self._msg_texto, self._msg_timer, self._msg_equipa = "BOLA DE SAÍDA", 1.6, "vermelho"
 
     def _fim_de_parte(self):
         self._bola_parada = None
@@ -2238,17 +2356,22 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self._msg_texto = "Intervalo  —  2.ª Parte"
             self._msg_timer = 3.0
             som.tocar("apito_longo")
+            self._subs_intervalo()             # todos descansam e cada equipa troca os mais cansados
             self._repor_posicoes(saida="vermelho")
-        else:
-            self._cancelar_mira()
-            self.jogo_ativo = False
-            self.fim_jogo   = True
-            som.tocar("apito_final")
-            self._cq_fim_jogo()                # conquistas do fim do jogo (vitória, goleada, ...)
-            self.ecra_fim   = EcraFimJogo(self.screen, modo_carreira=self.modo_carreira,
-                                          jornada=self._jornada_carreira,
-                                          jogador=self._resumo_jogo_cj() if self.modo_jogador else None,
-                                          online=self.online)
+        elif not self._desempate_fim_de_parte():   # jogo a eliminar empatado: prolongamento / penáltis
+            self._terminar_jogo()
+
+    def _terminar_jogo(self):
+        """Apito final e ecrã do fim do jogo."""
+        self._cancelar_mira()
+        self.jogo_ativo = False
+        self.fim_jogo   = True
+        som.tocar("apito_final")
+        self._cq_fim_jogo()                    # conquistas do fim do jogo (vitória, goleada, ...)
+        self.ecra_fim   = EcraFimJogo(self.screen, modo_carreira=self.modo_carreira,
+                                      jornada=self._jornada_carreira,
+                                      jogador=self._resumo_jogo_cj() if self.modo_jogador else None,
+                                      online=self.online)
 
     # ================================================================== #
     # Desenho Principal                                                    #
@@ -2327,7 +2450,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._chave_anterior = chave
         fade = getattr(self, "_fade", None)
         if fade is not None:
-            k = (agora - fade[1]) / self._DURACAO_TRANSICAO
+            k = (agora - fade[1]) / (fade[2] if len(fade) > 2 else self._DURACAO_TRANSICAO)
             if k >= 1:
                 self._fade = None
             else:
@@ -2346,8 +2469,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             return
         self.screen.fill(COR_FUNDO)
 
-        # 1. Ringue e Balizas traseiras
+        # 1. Ringue e Balizas traseiras (e o público, que se mexe)
         self.rink.draw(self.screen)
+        self.rink.draw_publico(self.screen, self._excitacao_publico())
 
         cam = self.rink.camera
 
@@ -2425,10 +2549,15 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                 self.screen.fill(COR_FUNDO)
                 self.screen.blit(copia, (dx, dy))
 
+        # Vinheta suave nas bordas, como numa transmissão de televisão
+        self.screen.blit(vinheta(WIDTH, HEIGHT, FORCA_VINHETA), (0, 0))
+
         # 6. Mira e marcador superior
         self._draw_mira()
         self.hud.draw_top_bar(self.screen, self)
         self._desenhar_suspensos(self.screen)
+        self._desenhar_energia(self.screen)
+        self._desenhar_desempate(self.screen)
         self._desenhar_fintas(self.screen)
         self._desenhar_dois(self.screen)
         self._desenhar_tutorial(self.screen)
@@ -2462,6 +2591,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         rect.centerx = round(sx)
         # Os patins (centro da imagem + _PES) ficam no ponto do chão projetado
         rect.top = round(sy - (h / 2 + self._PES) * k)
+        self._desenhar_reflexo(img, rect, round((h / 2 + self._PES) * k))
         if self.efeitos.ativo:
             # Contorno grosso, como num desenho animado
             self.screen.blit(contornar(img, 2), rect.move(-2, -2))
@@ -2469,6 +2599,33 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self.screen.blit(img, rect)
         # Para os indicadores (triângulo, "GR") usamos só a parte visível do sprite
         a.rect_ecra = img.get_bounding_rect().move(rect.topleft)
+
+    def _excitacao_publico(self) -> float:
+        """
+        Quanto o público está entusiasmado (0 a 1): muito depois de um golo (vai acalmando em
+        DURACAO_FESTA segundos) e um pouco quando a bola está perto de uma das balizas.
+        """
+        festa = max(0.0, 1.0 - (time.perf_counter() - getattr(self, "_t_golo", -99.0)) / DURACAO_FESTA)
+        r = self.rink
+        perto = min(abs(self.bola.pos_x - r.linha_golo_esq_x), abs(self.bola.pos_x - r.linha_golo_dir_x))
+        ataque = 0.35 * max(0.0, 1.0 - perto / 260)
+        return max(festa, ataque)
+
+    def _desenhar_reflexo(self, img, rect, pes: int, forca: float = 1.0):
+        """
+        Reflexo no piso envernizado: a parte do desenho acima dos patins, virada ao contrário,
+        achatada e cada vez mais transparente. Só aparece dentro do ringue (não passa as tabelas).
+        """
+        w = img.get_width()
+        pes = max(1, min(pes, img.get_height()))
+        alt = max(1, round(pes * ALTURA_REFLEXO))
+        corpo = pygame.transform.smoothscale(img.subsurface((0, 0, w, pes)), (w, alt))
+        reflexo = pygame.transform.flip(corpo, False, True)
+        reflexo.blit(_mascara_reflexo(w, alt, forca), (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        recorte = self.screen.get_clip()
+        self.screen.set_clip(pygame.Rect(0, CAM_TOPO, WIDTH, CAM_BASE - CAM_TOPO))
+        self.screen.blit(reflexo, (rect.x, rect.y + pes - 2))
+        self.screen.set_clip(recorte)
 
     def _desenhar_bola(self, cam):
         b = self.bola
@@ -2481,6 +2638,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         # Sombra suave no chão, um pouco abaixo e à direita (a luz vem de cima, à esquerda)
         sombra = sombra_suave(max(4, round(20 * k)), max(2, round(8 * k)), 120)
         self.screen.blit(sombra, sombra.get_rect(center=(round(sx + 2 * k), round(sy + 5 * k))))
+        rb = img.get_rect(center=(round(sx), round(sy)))
+        self._desenhar_reflexo(img, rb, rb.h, forca=0.8)
         self.efeitos.bola(sx, sy, b.vel.length(), b.dono is None)
         if self.efeitos.ativo:
             self.efeitos.desenhar_rasto(self.screen)

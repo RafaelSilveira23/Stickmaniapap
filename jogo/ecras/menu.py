@@ -474,6 +474,8 @@ CONTROLOS = [
     ]),
     ("JOGO", [
         ("ESC  /  P", "Pausa (no ecrã do remate, ESC cancela o remate)"),
+        ("B", "Substituição: sai o jogador mais cansado e entra um do banco"),
+        ("Q", "Tática: equilibrado, pressão alta ou defender"),
         ("F4", "Mudar a dificuldade da IA"),
     ]),
 ]
@@ -482,7 +484,7 @@ CONTROLOS = [
 CONTROLOS_COMANDO = [
     ("MOVIMENTO", [
         ("Stick esquerdo  /  Setas", "Mover o jogador"),
-        ("RB  /  RT", "Sprint (correr mais rápido)"),
+        ("RT", "Sprint (correr mais rápido)"),
         ("X", "Trocar de jogador (carreira de jogador: pedir a bola)"),
     ]),
     ("COM A BOLA", [
@@ -496,6 +498,8 @@ CONTROLOS_COMANDO = [
     ("JOGO E MENUS", [
         ("START", "Pausa"),
         ("BACK", "Pausa (no ecrã do remate, cancela o remate)"),
+        ("LT", "Substituição: sai o jogador mais cansado"),
+        ("RB", "Tática: equilibrado, pressão alta ou defender"),
         ("A  /  B", "Confirmar  /  voltar, nos menus"),
         ("LB  /  RB", "Mudar de separador, nos menus"),
     ]),
@@ -1542,10 +1546,14 @@ class EcraFimJogo:
         if self._fundo is None:
             self._fundo = fundo_desfocado(s, 120)
             # Confetes quando ganhas (online, o convidado joga com a equipa de fora)
+            ga_, gv_ = game.golos_azul, game.golos_vermelho
+            pen_ = getattr(game, "penaltis_resultado", None)
+            if pen_ and ga_ == gv_:
+                ga_, gv_ = pen_
             if self.online == "convidado":
-                ganhei, kit = game.golos_vermelho > game.golos_azul, game.kit_fora
+                ganhei, kit = gv_ > ga_, game.kit_fora
             else:
-                ganhei, kit = game.golos_azul > game.golos_vermelho, game.kit_casa
+                ganhei, kit = ga_ > gv_, game.kit_casa
             if ganhei:
                 self._criar_confetes([kit["principal"], kit["secundaria"], COR_DESTAQUE, (255, 255, 255)])
         s.blit(self._fundo, (0, 0))
@@ -1557,8 +1565,11 @@ class EcraFimJogo:
         info_f = obter_info_equipa(game.equipa_fora_id)
         kit_c, kit_f = game.kit_casa, game.kit_fora
         ga, gv = game.golos_azul, game.golos_vermelho
-        self._lado(s, game, "azul", info_c, kit_c, caixa.left + 200, False, ga > gv, ga < gv)
-        self._lado(s, game, "vermelho", info_f, kit_f, caixa.right - 200, True, gv > ga, gv < ga)
+        pen = getattr(game, "penaltis_resultado", None)
+        # Quem ganhou (nos penáltis, se o jogo acabou empatado)
+        da, dv = (pen if pen and ga == gv else (ga, gv))
+        self._lado(s, game, "azul", info_c, kit_c, caixa.left + 200, False, da > dv, da < dv)
+        self._lado(s, game, "vermelho", info_f, kit_f, caixa.right - 200, True, dv > da, dv < da)
 
         # Resultado ao centro, com um brilho por trás
         brilho = luz(300, 200, (120, 160, 255), 60)
@@ -1567,10 +1578,15 @@ class EcraFimJogo:
         texto(s, "-", 60, COR_TEXTO_SUAVE, (WIDTH // 2, caixa.top + 218))
         texto(s, f"{gv}", 78, (255, 255, 255), (WIDTH // 2 + 62, caixa.top + 222), sombra=True)
 
-        if ga > gv:
-            msg, cor = f"VITÓRIA DO {info_c['nome'].upper()}!", cor_visivel_em_escuro(kit_c["principal"], 140)
-        elif gv > ga:
-            msg, cor = f"VITÓRIA DO {info_f['nome'].upper()}!", cor_visivel_em_escuro(kit_f["principal"], 140)
+        if pen and ga == gv:
+            texto(s, f"{pen[0]} - {pen[1]} nos penáltis", 18, COR_DESTAQUE, (WIDTH // 2, caixa.top + 270))
+        elif getattr(game, "prolongamento", False):
+            texto(s, "após prolongamento", 15, COR_TEXTO_SUAVE, (WIDTH // 2, caixa.top + 270))
+        extra = " NOS PENÁLTIS" if pen and ga == gv else ""
+        if da > dv:
+            msg, cor = f"VITÓRIA DO {info_c['nome'].upper()}{extra}!", cor_visivel_em_escuro(kit_c["principal"], 140)
+        elif dv > da:
+            msg, cor = f"VITÓRIA DO {info_f['nome'].upper()}{extra}!", cor_visivel_em_escuro(kit_f["principal"], 140)
         else:
             msg, cor = "EMPATE!", COR_DESTAQUE
         texto(s, msg, 28, cor, (WIDTH // 2, caixa.top + 442), sombra=True)

@@ -30,6 +30,7 @@ TECLAS_J2 = {
     "finta": (pygame.K_MINUS, pygame.K_SLASH, pygame.K_KP3),
     "roleta": (pygame.K_RCTRL, pygame.K_KP0),
     "trocar": (pygame.K_RETURN, pygame.K_KP_ENTER),
+    "tatica": (pygame.K_l, pygame.K_KP4),
 }
 TECLA_ACAO_J2 = {k: acao for acao, teclas in TECLAS_J2.items() for k in teclas}
 SETAS = (pygame.K_UP, pygame.K_DOWN, pygame.K_LEFT, pygame.K_RIGHT)
@@ -114,6 +115,9 @@ class DoisJogadoresMixin:
     def _dois_acao(self, acao: str):
         if acao == "pausa":
             self.abrir_pausa()
+            return
+        if acao == "tatica":
+            self._tatica_tecla("vermelho")      # tática da equipa do jogador 2 (taticas.py)
             return
         bp = self._bola_parada
         j = self.jogador_remoto

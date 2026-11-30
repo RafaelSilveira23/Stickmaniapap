@@ -20,6 +20,13 @@ TAMANHO_TELA   = (PLAYER_SIZE[0] + 2 * _MARGEM_X, PLAYER_SIZE[1] + 2 * _MARGEM_Y
 PICK_UP_DIST   = 30
 ACELERACAO     = 2000
 
+# Cansaço: o sprint gasta energia, andar gasta pouco e abrandar recupera (energia de 0 a 1)
+GASTO_SPRINT    = 0.025    # por segundo, a sprintar (de cheio a vazio em ~40 s seguidos)
+GASTO_ANDAR     = 0.002    # por segundo, a andar normalmente
+RECUPERA_PARADO = 0.035    # por segundo, quase parado
+LENTO_CANSADO   = 0.20     # sem energia anda 20 % mais devagar
+SEM_SPRINT      = 0.12     # abaixo disto já não consegue sprintar
+
 # Finta (ver fintas.py): engano para um lado, depois corte forte para o outro
 FINTA_ENGANO   = 0.13     # s
 FINTA_CORTE    = 0.30     # s
@@ -155,6 +162,10 @@ class Player(pygame.sprite.Sprite):
         self.stat_passe      = 70
         self.stat_defesa     = 65
 
+        # Cansaço (só conta quando o jogo o liga: cansaco_ativo, ver substituicoes.py)
+        self.energia = 1.0
+        self.cansaco_ativo = False
+
         self.kit = kit
         self._anim = AnimationController(_carregar_animacoes(equipa, kit))
 
@@ -235,6 +246,7 @@ class Player(pygame.sprite.Sprite):
         self._atualizar_finta(dt)        # durante a finta o movimento é o da finta
 
         self._aplicar_inercia(dt)
+        self._atualizar_energia(dt)
         self._mover(dt, rink_rect, rink)
         self._gerir_bola(bola)
         self._atualizar_animacao(dt)
@@ -283,9 +295,41 @@ class Player(pygame.sprite.Sprite):
     # Inércia: suaviza a mudança de velocidade                            #
     # ------------------------------------------------------------------ #
 
+    def fator_energia(self) -> float:
+        """Quanto da velocidade normal o jogador consegue ter (1 = fresco, 0.8 = esgotado)."""
+        if not self.cansaco_ativo:
+            return 1.0
+        return 1.0 - LENTO_CANSADO * (1.0 - self.energia)
+
+    def _atualizar_energia(self, dt: float):
+        """Gasta energia a correr e recupera quando abranda."""
+        if not self.cansaco_ativo:
+            return
+        v = math.hypot(self.vel_x, self.vel_y)
+        if v > PLAYER_SPEED * 1.08:
+            self.energia -= GASTO_SPRINT * dt
+        elif v > 60:
+            self.energia -= GASTO_ANDAR * dt
+        else:
+            self.energia += RECUPERA_PARADO * dt
+        self.energia = max(0.0, min(1.0, self.energia))
+
     def _aplicar_inercia(self, dt: float):
         """Suaviza a mudança de velocidade com taxa fixa por segundo tanto para humanos como IA."""
         taxa = ACELERACAO * dt * self._acel_mult   # px/s * dt = px/frame
+        if self.cansaco_ativo:
+            # Cansado: anda mais devagar e, sem energia, o sprint passa a ser a velocidade normal
+            tx, ty = self._target_vx, self._target_vy
+            alvo = math.hypot(tx, ty)
+            limite = (PLAYER_SPEED if self.energia < SEM_SPRINT else 9999.0)
+            k = self.fator_energia() * min(1.0, limite / alvo) if alvo > 0 else 1.0
+            self._target_vx, self._target_vy = tx * k, ty * k
+            self._aplicar_inercia_base(taxa)
+            self._target_vx, self._target_vy = tx, ty
+            return
+        self._aplicar_inercia_base(taxa)
+
+    def _aplicar_inercia_base(self, taxa: float):
 
         if self._estado_action in ("remate", "colisao"):
             self.vel_x = _lerp_fixo(self.vel_x, 0.0,            taxa * 0.8)

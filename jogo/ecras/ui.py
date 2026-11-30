@@ -168,7 +168,8 @@ class HUDController:
             # Último minuto: o tempo fica dourado
             cor_t = COR_DOURADO if game.tempo_restante < 60 else (255, 255, 255)
             t_cron = self.font_time.render(f"{mins:02d}:{segs:02d}", True, cor_t)
-            t_parte = self.font_parte.render(f"{game.parte}.ª PARTE", True, (170, 195, 235))
+            nome_parte = game.nome_parte() if hasattr(game, "nome_parte") else f"{game.parte}.ª PARTE"
+            t_parte = self.font_parte.render(nome_parte, True, (170, 195, 235))
         screen.blit(t_cron, t_cron.get_rect(center=(centro.centerx, y0 + 19)))
         screen.blit(t_parte, t_parte.get_rect(center=(centro.centerx, y0 + 38)))
 
@@ -190,6 +191,30 @@ class HUDController:
             pygame.draw.rect(screen, cor_badge, badge, 1, border_radius=12)
             pygame.draw.circle(screen, cor_badge, (badge.left + 12, badge.centery), 4)
             screen.blit(txt_b, (badge.left + 22, badge.centery - txt_b.get_height() // 2))
+
+        # ── Táticas (taticas.py): a tua por baixo da dificuldade, a do adversário à direita ──
+        taticas = getattr(game, "tatica", None)
+        if taticas and not getattr(game, "modo_teste", False):
+            from ai import TATICAS
+            cores_t = {"pressao": (255, 120, 60), "equilibrado": (150, 170, 210), "defender": (90, 200, 255)}
+            tecla = "" if getattr(game, "modo_jogador", False) else "   Q"
+            for equipa, y, direita in (("azul", 52, False), ("vermelho", 52, True)):
+                t = taticas.get(equipa, "equilibrado")
+                cor_t = cores_t.get(t, (150, 170, 210))
+                rot = TATICAS[t]["nome"] + (tecla if equipa == "azul" else "")
+                if direita and getattr(game, "dois_jogadores", False):
+                    rot += "   L"
+                txt_t = self.font_key.render(rot, True, (255, 255, 255))
+                caixa = pygame.Rect(0, y, txt_t.get_width() + 30, 22)
+                if direita:
+                    caixa.right = WIDTH - 64          # ao lado do botão de pausa
+                    caixa.y = 22
+                else:
+                    caixa.x = 24
+                pygame.draw.rect(screen, (12, 22, 42), caixa, border_radius=11)
+                pygame.draw.rect(screen, cor_t, caixa, 1, border_radius=11)
+                pygame.draw.circle(screen, cor_t, (caixa.left + 12, caixa.centery), 4)
+                screen.blit(txt_t, (caixa.left + 22, caixa.centery - txt_t.get_height() // 2))
 
         # ── Botão de pausa (canto superior direito) ──
         pause_r = pygame.Rect(WIDTH - 52, 14, 38, 38)
@@ -332,6 +357,22 @@ class HUDController:
         pygame.draw.rect(screen, (20, 36, 78), pilula, border_radius=9)
         pygame.draw.rect(screen, (60, 100, 190), pilula, 1, border_radius=9)
         screen.blit(t_role, (pilula.left + 8, pilula.centery - t_role.get_height() // 2))
+        # Energia (cansaço): barra ao lado da posição, verde -> amarelo -> vermelho
+        if getattr(jogador, "cansaco_ativo", False):
+            from substituicoes import cor_energia
+            e = max(0.0, min(1.0, getattr(jogador, "energia", 1.0)))
+            ex = pilula.right + 14
+            ew = max(40, rect.right - 74 - ex - 34)
+            t_en = self.font_stat.render("Energia", True, (180, 200, 240))
+            screen.blit(t_en, (ex, pilula.centery - t_en.get_height() // 2))
+            bx = ex + t_en.get_width() + 8
+            ew = max(30, rect.right - 74 - bx - 34)
+            pygame.draw.rect(screen, (20, 32, 60), (bx, pilula.centery - 4, ew, 9), border_radius=4)
+            if e > 0.01:
+                pygame.draw.rect(screen, cor_energia(e), (bx, pilula.centery - 4, max(2, int(ew * e)), 9),
+                                 border_radius=4)
+            t_pc = self.font_stat.render(f"{int(round(e * 100))}%", True, (255, 255, 255))
+            screen.blit(t_pc, (bx + ew + 6, pilula.centery - t_pc.get_height() // 2))
         logo_card = carregar_logo_equipa(getattr(jogador, "equipa_id", "fc_porto"), (40, 40))
         if logo_card is not None:
             screen.blit(logo_card, logo_card.get_rect(center=(rect.right - 36, rect.top + 36)))
