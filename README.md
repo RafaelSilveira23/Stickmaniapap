@@ -98,7 +98,8 @@ stickmaniapap/
 | | `desempate.py` | Prolongamento e penáltis nos jogos a eliminar da Taça Europeia |
 | | `substituicoes.py`, `taticas.py` | Cansaço, banco e substituições (tecla B); táticas da equipa (tecla Q) |
 | | `rink.py`, `baliza.py`, `camera.py`, `animation.py` | Ringue, balizas, câmara em perspetiva e animações |
-| | `efeitos.py`, `repeticao.py`, `comando.py` | Estilo arcade, repetição dos golos e comando |
+| | `efeitos.py`, `repeticao.py`, `comando.py`, `teclado.py` | Estilo arcade, repetição dos golos, comando e teclas escolhidas nas definições |
+| | `golos_guardados.py`, `golos_menu.py` | Guardar golos (tecla G na repetição) e a galeria «Golos guardados» |
 | `modos/` | `carreira.py`, `carreira_menu.py` | Modo carreira (base de dados SQLite, simulação, Taça Europeia) |
 | | `carreira_jogador.py`, `carreira_jogador_menu.py`, `vida.py` | Carreira de jogador e vida do jogador |
 | | `sonho_menu.py` | Equipa de Sonho: ecrãs das ligas de fantasia (os dados e as regras estão no servidor) |
@@ -108,6 +109,7 @@ stickmaniapap/
 | `ecras/` | `menu.py`, `ui.py`, `componentes.py`, `graficos.py`, `fontes.py` | Menus, painel do jogo, botões, ícones e fontes |
 | | `conquistas_menu.py` | Ecrã das conquistas e o botão da taça no menu principal |
 | `multijogador/` | `rede.py`, `online.py`, `online_menu.py` | Ligação ao servidor e jogo online |
+| | `atualizacoes.py` | Aviso de versão nova no menu principal (lê a versão no GitHub) |
 | | `conta.py`, `conta_menu.py` | Conta do jogador, progresso na nuvem e ranking |
 | `som/` | `sons.py`, `canticos.py` | Sons reais (CC0, em `recursos/sons/reais`) e cânticos dos clubes |
 

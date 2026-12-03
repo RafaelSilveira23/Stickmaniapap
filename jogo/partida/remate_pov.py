@@ -32,6 +32,7 @@ o lado do remate. Depois o jogo 2D continua com a bola no sítio certo.
 import math
 
 import comando
+import teclado
 import os
 import random
 
@@ -1290,8 +1291,8 @@ class RematePOV:
             pygame.draw.rect(s, (255, 120, 120), r, 2, border_radius=20)
             texto(s, "REMATE DO ADVERSÁRIO", 20, (255, 255, 255), r.center)
         elif self.estado == "mirar":
-            dica = ("Rato ou setas: apontar     Manter X ou o botão do rato: força (larga para rematar)"
-                    "     ESC: cancelar")
+            dica = (f"Rato ou setas: apontar     Manter {teclado.nome('remate')} ou o botão do rato: força "
+                    "(larga para rematar)     ESC: cancelar")
             faixa = pygame.Surface((WIDTH, 34), pygame.SRCALPHA)
             faixa.fill((6, 10, 22, 190))
             s.blit(faixa, (0, HEIGHT - 34))

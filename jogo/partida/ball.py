@@ -212,6 +212,8 @@ class Ball(pygame.sprite.Sprite):
         self._angulo %= 360.0
         self.image = pygame.transform.rotate(self._imagem_base, self._angulo)
         self.rect  = self.image.get_rect(center=(round(self.pos_x), round(self.pos_y)))
+        self._receita = ("bola", self._imagem_base, (self._angulo,))   # golos guardados
+        self._receita_img = self.image
 
         # Defesa dos guarda-redes ANTES de ver se é golo (senão a bola podia cruzar a
         # linha de golo no mesmo frame em que devia ter batido no GR)

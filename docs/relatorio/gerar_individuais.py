@@ -60,7 +60,7 @@ DONO_32 = {
     "Repetição dos golos": R, "Tutorial": V, "Contas, progresso na nuvem e ranking": R,
     "Menos atraso no online e escolha das equipas": R, "Ecrã da conta mais simples": V,
     "Imagem nítida em ecrãs com zoom": R,
-    "Pavilhão mais vivo": R, "Bola de saída": R, "Cansaço e substituições": R, "Táticas durante o jogo": V, "Prolongamento e penáltis": V,
+    "Pavilhão mais vivo": R, "Bola de saída": R, "Cansaço e substituições": R, "Táticas durante o jogo": V, "Prolongamento e penáltis": V, "Escolher as teclas": R, "Golos guardados": R, "Aviso de versão nova": R,
     "Tutorial obrigatório para contas novas": R,
     "Conquistas": V,
     "Equipa de Sonho": V, "Jogos reais da Federação": V, "Pontos de cada jogador": V,
@@ -95,7 +95,7 @@ DONO_34 = {
     "Porquê SQLite": V, "Regras do modo carreira": V, "Porquê eliminatórias de um só jogo": V, "Porquê gravações reais": V, "Porquê cânticos feitos por código": V, "Flash branco no remate": R,
     "Quatro jogadores de campo": V, "Afinar a simulação com dados": V,
     "Porquê um anfitrião com autoridade": R, "Porquê uma aplicação com um servidor próprio": R, "Quem decide a stickada no online": R,
-    "Dados reais sem uma API": V, "Porquê trocar só os dados do jogador": R, "Táticas afinadas a medir": V,
+    "Dados reais sem uma API": V, "Porquê trocar só os dados do jogador": R, "Porquê traduzir as teclas": R, "Porquê guardar receitas e não imagens": R, "Porquê ler a versão do próprio código": R, "Táticas afinadas a medir": V,
 }
 
 # Tabela da divisão de tarefas (secção 5.4)
@@ -110,17 +110,17 @@ DIVISAO = [
     ("Remate na primeira pessoa e modo teste", "remate_pov.py, pavilhao_pov.py", R),
     ("Física da bola e dos jogadores, regras, cansaço e substituições", "ball.py, player.py, baliza.py, substituicoes.py", R),
     ("Fintas, guarda-redes (movimento e estiradas), comando e dois jogadores",
-     "fintas.py, goalkeeper.py, comando.py, dois_jogadores.py", R),
+     "fintas.py, goalkeeper.py, comando.py, teclado.py, dois_jogadores.py", R),
     ("Site do jogo e pacote da Microsoft Store", "site/, construir_msix.py", R),
     ("Gráficos, sprites e câmara em perspetiva", "camera.py, rink.py, animation.py", R),
     ("Jogo online, servidor e aplicação para Windows",
-     "rede.py, online.py, online_menu.py, servidor/servidor.py, construir_app.py, instalador.py", R),
+     "rede.py, online.py, online_menu.py, atualizacoes.py, servidor/servidor.py, construir_app.py, instalador.py", R),
     ("Contas, progresso na nuvem e ranking online", "servidor/contas.py, conta.py, conta_menu.py", R),
     ("Modo carreira (divisões, Taça Europeia e simulação) e estatísticas da partida",
      "carreira.py, carreira_menu.py, team.py, desempate.py", V),
     ("Faltas, cartões e bolas paradas", "faltas.py", R),
     ("Estilo arcade, repetição dos golos, otimização e arranque sem consola",
-     "efeitos.py, repeticao.py, fontes.py, main.py, jogar.vbs", R),
+     "efeitos.py, repeticao.py, golos_guardados.py, golos_menu.py, fontes.py, main.py, jogar.vbs", R),
     ("Ciclo principal do jogo", "game.py, settings.py", C),
     ("Análise, diagramas, testes e relatório", "docs/, ferramentas/", C),
 ]
@@ -148,7 +148,7 @@ RESUMO = {
          "para o outro, ou dá-se uma volta com a bola colada ao stick (roleta). O guarda-redes sai um pouco "
          "da baliza para tapar o ângulo, acelera e trava aos poucos e atira-se à bola quando não chega lá a "
          "andar. O jogo também se pode jogar com um comando da Xbox ou da PlayStation e a dois no mesmo "
-         "computador (fintas.py, goalkeeper.py, comando.py e dois_jogadores.py)."),
+         "computador (fintas.py, goalkeeper.py, comando.py, teclado.py e dois_jogadores.py)."),
         ("Remate na primeira pessoa.", "Ao carregar em X com a bola, a câmara passa para os olhos do "
          "jogador: aponta-se a qualquer ponto da baliza e escolhe-se a força, e os defesas que estão à "
          "frente podem bloquear o remate (remate_pov.py). O modo teste deixa treinar o remate contra o "
@@ -157,7 +157,7 @@ RESUMO = {
          "passar ou rematar, e no penálti e no livre direto remata-se contra o guarda-redes. Há cartões "
          "amarelo, azul e vermelho. O estilo arcade dá mais energia ao jogo, com pausas curtas nos impactos, "
          "o ecrã a tremer e a festa do golo. Depois de cada golo o lance passa outra vez, com o remate em "
-         "câmara lenta (faltas.py, efeitos.py e repeticao.py)."),
+         "câmara lenta, e os golos guardados (faltas.py, efeitos.py, repeticao.py, golos_guardados.py e golos_menu.py)."),
         ("Gráficos e câmara.", "A física é calculada num campo plano visto de cima e a câmara (camera.py) "
          "só muda o desenho, mostrando o rinque em perspetiva, como numa transmissão de televisão. Os "
          "jogadores e a bola são desenhados por ordem de profundidade, as cores dos equipamentos são "

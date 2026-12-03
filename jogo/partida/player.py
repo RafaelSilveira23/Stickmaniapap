@@ -128,6 +128,42 @@ def sombra_oval(largura: int, altura: int, alpha: int = 70) -> pygame.Surface:
     return _sombra_cache[chave]
 
 
+
+def compor_jogador(frame, virado_esq: bool, larg: int, angulo: float, bob: int, sx: int, sy: int,
+                   colisao: bool) -> pygame.Surface:
+    """
+    Monta a imagem final do jogador:
+      sombra no chão + frame (espelhado se for para a esquerda)
+      + estreitar ao dar a volta + inclinação + balanço da passada + tremor das colisões.
+    Também é usada para voltar a montar as imagens dos golos guardados.
+    """
+    if virado_esq:
+        frame = pygame.transform.flip(frame, True, False)
+    # Ao dar a volta, o sprite "estreita" por instantes (dá ideia de rodar o corpo)
+    if larg:
+        frame = pygame.transform.smoothscale(frame, (larg, PLAYER_SIZE[1]))
+    # Inclinação (positivo = topo para a esquerda no pygame)
+    if abs(angulo) > 0.5:
+        frame = pygame.transform.rotozoom(frame, angulo, 1.0)
+
+    tela = pygame.Surface(TAMANHO_TELA, pygame.SRCALPHA)
+    cx = TAMANHO_TELA[0] // 2
+    pes_y = _MARGEM_Y + PLAYER_SIZE[1] - 2
+
+    # Sombra: encolhe um pouco quando o corpo sobe
+    larg_sombra = 30 + bob * 2 if not colisao else 44
+    sombra = sombra_oval(larg_sombra, 9)
+    tela.blit(sombra, (cx - sombra.get_width() // 2, pes_y - 7))
+
+    # Rodamos à volta dos pés, para os patins ficarem sempre no chão:
+    # o centro do sprite fica a meia altura, inclinado pelo mesmo ângulo.
+    meia = PLAYER_SIZE[1] / 2
+    rad = math.radians(angulo)
+    centro = (cx + sx - meia * math.sin(rad),
+              pes_y + 1 + bob + sy - meia * math.cos(rad))
+    tela.blit(frame, frame.get_rect(center=(round(centro[0]), round(centro[1]))))
+    return tela
+
 class Player(pygame.sprite.Sprite):
     # Finta (valores por omissão; cada jogador muda os seus)
     _finta = None             # dict com a finta a decorrer, ou None
@@ -958,43 +994,22 @@ class Player(pygame.sprite.Sprite):
           sombra no chão + frame (espelhado se for para a esquerda)
           + inclinação + balanço da passada + tremor das colisões.
         """
-        frame = self._anim.imagem
-        if self._virado_esq:
-            frame = pygame.transform.flip(frame, True, False)
-
-        # Ao dar a volta, o sprite "estreita" por instantes (dá ideia de rodar o corpo)
+        larg = 0
         if self._virar_timer > 0:
             t = self._virar_timer / _VIRAR_DURACAO          # 1 → 0
             larg = max(8, int(PLAYER_SIZE[0] * (1.0 - 0.45 * math.sin(t * math.pi))))
-            frame = pygame.transform.smoothscale(frame, (larg, PLAYER_SIZE[1]))
-
-        # Inclinação (positivo = topo para a esquerda no pygame)
         angulo = self._inclinacao if self._virado_esq else -self._inclinacao
-        if abs(angulo) > 0.5:
-            frame = pygame.transform.rotozoom(frame, angulo, 1.0)
-
         bob = 0
         if self._anim.estado in ("correr", "com_bola") and self._fase_passada:
             bob = -round(abs(math.sin(self._fase_passada)) * 2)
-
-        tela = pygame.Surface(TAMANHO_TELA, pygame.SRCALPHA)
-        cx = TAMANHO_TELA[0] // 2
-        pes_y = _MARGEM_Y + PLAYER_SIZE[1] - 2
-
-        # Sombra: encolhe um pouco quando o corpo sobe
-        larg_sombra = 30 + bob * 2 if self._anim.estado != "colisao" else 44
-        sombra = sombra_oval(larg_sombra, 9)
-        tela.blit(sombra, (cx - sombra.get_width() // 2, pes_y - 7))
-
         sx, sy = self._shake_offset
-        # Rodamos à volta dos pés, para os patins ficarem sempre no chão:
-        # o centro do sprite fica a meia altura, inclinado pelo mesmo ângulo.
-        meia = PLAYER_SIZE[1] / 2
-        rad = math.radians(angulo)
-        centro = (cx + sx - meia * math.sin(rad),
-                  pes_y + 1 + bob + sy - meia * math.cos(rad))
-        tela.blit(frame, frame.get_rect(center=(round(centro[0]), round(centro[1]))))
-
+        parametros = (bool(self._virado_esq), larg, round(angulo, 2), bob, round(sx), round(sy),
+                      self._anim.estado == "colisao")
+        frame = self._anim.imagem
+        tela = compor_jogador(frame, *parametros)
+        # «Receita» da imagem: os golos guardados (golos_guardados.py) guardam isto em vez da imagem
+        self._receita = ("jogador", frame, parametros)
+        self._receita_img = tela
         self.image = tela
 
     def draw_rastos(self, screen: pygame.Surface, camera=None):

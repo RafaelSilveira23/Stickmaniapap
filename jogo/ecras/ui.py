@@ -13,6 +13,7 @@ import fontes
 from settings import *
 from team import carregar_logo_equipa, obter_info_equipa
 import comando
+import teclado
 from cores import cor_texto_sobre, cor_visivel_em_escuro, clarear, escurecer, misturar
 
 COR_DOURADO = (255, 205, 60)
@@ -197,7 +198,7 @@ class HUDController:
         if taticas and not getattr(game, "modo_teste", False):
             from ai import TATICAS
             cores_t = {"pressao": (255, 120, 60), "equilibrado": (150, 170, 210), "defender": (90, 200, 255)}
-            tecla = "" if getattr(game, "modo_jogador", False) else "   Q"
+            tecla = "" if getattr(game, "modo_jogador", False) else "   " + teclado.nome("tatica")
             for equipa, y, direita in (("azul", 52, False), ("vermelho", 52, True)):
                 t = taticas.get(equipa, "equilibrado")
                 cor_t = cores_t.get(t, (150, 170, 210))
@@ -430,7 +431,8 @@ class HUDController:
             if com_comando:     # com um comando ligado mostra os botões dele
                 atalho = {"remate": "B", "passe": "A", "acelerar": "RB", "defender": "X", "finta": "Y", "roleta": "LB"}.get(chave, btn["atalho"])
             else:
-                atalho = "CLIQUE" if chave == "passe" and passe_clique else btn["atalho"]
+                acao = {"acelerar": "sprint", "defender": "trocar"}.get(chave, chave)
+                atalho = "CLIQUE" if chave == "passe" and passe_clique else teclado.nome(acao)
             t_key = self.font_key.render(atalho, True, (200, 215, 245))
             tecla = pygame.Rect(0, 0, max(26, t_key.get_width() + 14), 18)
             tecla.midtop = (cx, cy + raio + 27)

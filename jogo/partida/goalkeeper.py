@@ -69,6 +69,26 @@ def _carregar_animacoes_gr() -> dict:
     return anims
 
 
+
+def compor_gr(img, angulo: float, bob: int) -> pygame.Surface:
+    """Imagem final do guarda-redes: sombra + corpo inclinado à volta dos patins (e balanço)."""
+    tela = pygame.Surface(_TELA_GR, pygame.SRCALPHA)
+    cx = _TELA_GR[0] // 2
+    pes_y = _TELA_GR[1] // 2 + GR_SIZE[1] // 2 - 2
+    sombra = sombra_oval(40, 11)
+    tela.blit(sombra, (cx - sombra.get_width() // 2, pes_y - 8))
+    if angulo:
+        # Roda à volta dos patins (não do centro da imagem): os pés ficam no chão
+        iw, ih = img.get_size()
+        pivo = pygame.math.Vector2(0, ih / 2 - 2).rotate(-angulo)
+        img = pygame.transform.rotozoom(img, angulo, 1.0)
+        centro = (cx - pivo.x, pes_y + bob - pivo.y)
+    else:
+        centro = (cx, pes_y + bob - (img.get_height() / 2 - 2))
+    tela.blit(img, img.get_rect(center=(round(centro[0]), round(centro[1]))))
+    return tela
+
+
 class Goalkeeper(pygame.sprite.Sprite):
     """
     Guarda-redes.
@@ -362,20 +382,9 @@ class Goalkeeper(pygame.sprite.Sprite):
         if abs(self._angulo) < 0.3:
             self._angulo = 0.0
 
-        tela = pygame.Surface(_TELA_GR, pygame.SRCALPHA)
-        cx = _TELA_GR[0] // 2
-        pes_y = _TELA_GR[1] // 2 + GR_SIZE[1] // 2 - 2
-        sombra = sombra_oval(40, 11)
-        tela.blit(sombra, (cx - sombra.get_width() // 2, pes_y - 8))
-        if self._angulo:
-            # Roda à volta dos patins (não do centro da imagem): os pés ficam no chão
-            iw, ih = img.get_size()
-            pivo = pygame.math.Vector2(0, ih / 2 - 2).rotate(-self._angulo)
-            img = pygame.transform.rotozoom(img, self._angulo, 1.0)
-            centro = (cx - pivo.x, pes_y + bob - pivo.y)
-        else:
-            centro = (cx, pes_y + bob - (img.get_height() / 2 - 2))
-        tela.blit(img, img.get_rect(center=(round(centro[0]), round(centro[1]))))
+        tela = compor_gr(img, round(self._angulo, 2), bob)
+        self._receita = ("gr", img, (round(self._angulo, 2), bob))   # para os golos guardados
+        self._receita_img = tela
         self.image = tela
         self.rect = self.image.get_rect(center=(round(self.pos_x), round(self.pos_y)))
 

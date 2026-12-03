@@ -303,4 +303,4 @@ class Servidor:
                 self.aviso = "Não existe nenhuma sala com esse código. Confirma as letras."
             elif msg.get("erro") == "versao":
                 self.estado = "erro"
-                self.erro = "Há uma versão nova do StickMania. Instala a última versão para jogar online."
+                self.erro = "Há uma versão nova do StickMania: descarrega-a no site para jogar online."

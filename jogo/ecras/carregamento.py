@@ -9,6 +9,8 @@ import time
 
 import pygame
 
+import teclado
+
 import fontes
 from settings import WIDTH, HEIGHT, VERSAO_JOGO
 from componentes import texto
@@ -16,17 +18,18 @@ from graficos import emblema_sticks, gradiente_radial, cone_luz, vinheta, titulo
 
 DICAS = [
     "Na bola de saída o jogo só começa quando passas ou rematas.",
-    "Carrega em X perto da baliza para fazeres uma stickada na primeira pessoa.",
-    "Com V fazes uma finta e com F a roleta.",
+    "Carrega em {remate} perto da baliza para fazeres uma stickada na primeira pessoa.",
+    "Com {finta} fazes uma finta e com {roleta} a roleta.",
     "Num livre as setas escolhem o colega que recebe o passe.",
     "Dois cartões azuis no mesmo jogo dão vermelho.",
     "Na Equipa de Sonho os pontos vêm dos jogos reais do campeonato.",
     "Na carreira de jogador a forma e a moral mudam os teus atributos.",
     "Podes jogar com um comando: o botão A passa e o B remata.",
-    "Com TAB ou C passas a controlar o colega mais perto da bola.",
+    "Com {trocar} passas a controlar o colega mais perto da bola.",
     "Joga com um amigo no mesmo PC ou online.",
-    "O sprint cansa: carrega em B para trocar o jogador mais cansado.",
-    "A perder? Carrega em Q para a pressão alta (mas cansa mais).",
+    "O sprint cansa: carrega em {substituir} para trocar o jogador mais cansado.",
+    "A perder? Carrega em {tatica} para a pressão alta (mas cansa mais).",
+    "Nas definições podes escolher as teclas, por exemplo WASD para mexer e J, K, L para jogar.",
 ]
 TEMPO_DICA = 3.8          # segundos que cada dica fica no ecrã
 LARG_BARRA = 520
@@ -41,7 +44,7 @@ class EcraCarregamento:
         self.texto_passo = "A abrir o pavilhão"
         self.pronto = False
         self.fechar = False             # o jogador fechou a janela durante o carregamento
-        self._dicas = DICAS[:]
+        self._dicas = [teclado.formatar(d) for d in DICAS]
         random.shuffle(self._dicas)
         self._fundo = self._criar_fundo()
         self._feixe = cone_luz(300, 820, (190, 215, 255), 6, 30)

@@ -25,6 +25,7 @@ jogo/saves/*.db
 jogo/saves/*.json
 jogo/saves/*.antes_da_nuvem
 jogo/saves/erro.txt
+jogo/saves/golos/
 
 # Programa e instalador gerados pelo ferramentas/construir_app.py (o instalador fica em download/)
 build_app/

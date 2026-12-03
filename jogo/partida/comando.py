@@ -20,6 +20,8 @@ jogador 2. No jogo esse comando não carrega teclas; o jogo lê-o à parte com j
 """
 import pygame
 
+import teclado
+
 try:
     from pygame._sdl2 import controller as _sdl_controller
 except ImportError:                       # versões do pygame sem o módulo dos comandos
@@ -236,7 +238,12 @@ class _Teclas:
         self._comando = set(_carregados.values()) | {SETAS[n] for n in _setas_ant}
 
     def __getitem__(self, key):
-        return (bool(self._base[key]) and key not in _mascara) or key in self._comando
+        if key in self._comando:
+            return True
+        escolhida = teclado.premida(self._base, key)     # teclas escolhidas nas definições (teclado.py)
+        if escolhida is not None:
+            return escolhida
+        return bool(self._base[key]) and key not in _mascara
 
 
 def teclas():

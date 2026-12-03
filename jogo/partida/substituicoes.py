@@ -20,6 +20,7 @@ import pygame
 
 from team import obter_banco
 from sons import som
+import teclado
 
 STATS_SUPLENTE = (78, 74, 80, 72)     # velocidade, remate, passe, defesa (um pouco abaixo dos titulares)
 RECUPERA_BANCO = 0.06                 # energia por segundo de jogo, sentado no banco
@@ -93,7 +94,7 @@ class SubstituicoesMixin:
             sai = self._sub_mais_cansado("azul")
             entra = self._sub_mais_fresco("azul")
             if sai is not None and entra is not None and sai.energia < AVISO_CANSADO and entra["energia"] > 0.7:
-                self._msg_texto = f"{sai.nome.upper()} ESTÁ CANSADO  •  carrega em B para o trocar"
+                self._msg_texto = f"{sai.nome.upper()} ESTÁ CANSADO  •  carrega em {teclado.nome('substituir')} para o trocar"
                 self._msg_timer, self._msg_equipa = 2.6, "azul"
                 self._sub_aviso_t = 30.0
 

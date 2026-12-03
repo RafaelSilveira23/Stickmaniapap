@@ -14,6 +14,7 @@ os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "1")
 
 import pygame
 import fontes
+import teclado                   # teclas escolhidas nas definições
 from settings import *
 from rink import Rink, CAM_TOPO, CAM_BASE
 from player import Player
@@ -46,6 +47,8 @@ from conquistas import ConquistasMixin
 from conquistas_menu import EcraConquistas, BotaoConquistas
 from sonho_menu import SonhoMixin
 from carregamento import EcraCarregamento
+from golos_menu import GolosMixin, BotaoGolos
+from atualizacoes import AtualizacaoMixin
 from substituicoes import SubstituicoesMixin
 from taticas import TaticasMixin
 from desempate import DesempateMixin
@@ -93,7 +96,7 @@ def _mascara_reflexo(largura: int, altura: int, forca: float = 1.0) -> pygame.Su
 
 class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoMixin, TutorialMixin,
            ContaMixin, ConquistasMixin, SonhoMixin, SubstituicoesMixin, TaticasMixin,
-           DesempateMixin):
+           DesempateMixin, GolosMixin, AtualizacaoMixin):
     def __init__(self):
         pygame.init()
         definicoes = self._ler_definicoes()
@@ -104,6 +107,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._convite_tutorial = not self.tutorial_visto   # convite no menu principal na 1.ª vez
         # Tipo de passe: "z" (tecla Z, o jogo escolhe o colega) ou "clique" (clicar no colega)
         self.tipo_passe = "clique" if definicoes.get("tipo_passe") == "clique" else "z"
+        teclado.carregar(definicoes.get("teclado"))   # teclas escolhidas (teclado.py)
+        self._atualizacao_iniciar(definicoes)          # há uma versão nova? (atualizacoes.py, em segundo plano)
         self.screen = self._criar_janela()
         pygame.display.set_caption(TITLE)
         # Ecrã de carregamento: aparece logo e a barra avança a cada parte (carregamento.py)
@@ -159,6 +164,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                                             arena=self.rink._surf)
         self.menu_principal.lista.botoes.append(BotaoConta(self.conta))
         self.menu_principal.lista.botoes.append(BotaoConquistas(self.conquistas))
+        self.menu_principal.lista.botoes.append(BotaoGolos())                    # golos guardados (golos_menu.py)
         self.menu           = TeamSelectMenu(self.screen, self.equipa_casa_id, self.equipa_fora_id)
         self.ecra_controlos = EcraControlos(self.screen)
         self.ecra_controlos.vol_efeitos = som.vol_efeitos
@@ -430,7 +436,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             with open(CAMINHO_DEFINICOES, "w", encoding="utf-8") as f:
                 json.dump({"ecra_inteiro": self.ecra_inteiro, "estilo_arcade": self.estilo_arcade,
                            "repeticao_golos": self.repeticao_golos, "tutorial_visto": self.tutorial_visto,
-                           "tipo_passe": self.tipo_passe, "vol_efeitos": som.vol_efeitos, "vol_publico": som.vol_publico}, f)
+                           "tipo_passe": self.tipo_passe, "vol_efeitos": som.vol_efeitos, "vol_publico": som.vol_publico,
+                           "teclado": teclado.para_gravar(),
+                           "versao_ignorada": getattr(self, "_versao_ignorada", "")}, f)
         except OSError:
             pass          # não conseguir gravar não impede de jogar
 
@@ -611,8 +619,16 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         eventos = pygame.event.get()
         if any(e.type == pygame.KEYDOWN and e.key == pygame.K_F11 for e in eventos):
             self.alternar_ecra_inteiro()
+        # Teclas escolhidas nas definições (teclado.py): durante a partida passam às teclas que o jogo
+        # entende (J -> Z, K -> X, ...). Nos menus e na pausa ficam como estão.
+        teclado.suspender(self.dois_jogadores)
+        traduzir = self.estado == "jogo" and not self.pausado and not self.fim_jogo
         for e in eventos:
             if not (e.type == pygame.KEYDOWN and e.key == pygame.K_F11):
+                if traduzir:
+                    e = teclado.traduzir(e)
+                    if e is None:
+                        continue
                 pygame.event.post(e)
         self.ecra_controlos.ecra_inteiro = self.ecra_inteiro
         self.ecra_controlos.estilo_arcade = self.estilo_arcade
@@ -626,6 +642,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                     continue                     # convite para o tutorial (1.ª vez)
                 if self._online_convite_evento(event):
                     continue                     # um amigo desafiou-nos (online.py)
+                if self._atualizacao_evento(event):
+                    continue                     # aviso de versão nova (atualizacoes.py)
                 acao = self.menu_principal.handle_event(event)
                 self._som_acao(acao)
                 if acao == "jogar":
@@ -645,12 +663,18 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                     self._abrir_definicoes("menu_principal")
                 elif acao == "conta":
                     self.abrir_conta()
+                elif acao == "golos":
+                    self.abrir_golos()                   # golos guardados (golos_menu.py)
                 elif acao == "conquistas":
                     self.ecra_conquistas = EcraConquistas(self.screen, self.conquistas, arena=self.rink._surf,
                                                           com_conta=self.conta.ligada)
                     self.estado = "conquistas"
                 elif acao == "sair":
                     self.running = False
+            return
+
+        if self.estado in ("golos", "golo_ver"):
+            self._golos_eventos()                  # golos guardados (golos_menu.py)
             return
 
         if self.estado == "conquistas":
@@ -699,6 +723,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                     self.repeticao_golos = not self.repeticao_golos
                     self.ecra_controlos.repeticao = self.repeticao_golos
                     self._gravar_definicoes()
+                elif acao == "teclas":
+                    self._gravar_definicoes()           # esquema ou tecla nova (teclado.py)
                 elif acao == "tipo_passe":
                     self.tipo_passe = "clique" if self.tipo_passe == "z" else "z"
                     self.ecra_controlos.tipo_passe = self.tipo_passe
@@ -1172,7 +1198,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
 
     # Mensagem do início de cada treino do modo teste
     _MSG_TESTE = {
-        "sozinho": "MODO TESTE  •  aproxima-te e carrega em X",
+        "sozinho": "MODO TESTE  •  aproxima-te e carrega em {remate}",
         "colega": "COM UM COLEGA  •  passa e remata",
         "adversario": "CONTRA UM ADVERSÁRIO  •  não percas a bola",
     }
@@ -1217,7 +1243,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.tempo_restante = 1e9
         self.teste = {"remates": 0, "golos": 0, "defesas": 0, "fora": 0, "perdidas": 0}
         self._teste_novo_remate()
-        self._msg_texto = self._MSG_TESTE[self.teste_variante]
+        self._msg_texto = teclado.formatar(self._MSG_TESTE[self.teste_variante])
         self._msg_timer = 2.5
         self._msg_equipa = "azul"
 
@@ -1370,6 +1396,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             return
         if self.estado == "conquistas":
             self.ecra_conquistas.update(dt)
+            return
+        if self.estado in ("golos", "golo_ver"):
+            self._golos_update(dt)
             return
         if self.online == "convidado" and self.estado == "jogo":
             self._update_convidado(dt)         # o convidado só mostra o que o anfitrião envia
@@ -2165,6 +2194,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                                             arena=self.rink._surf)
         self.menu_principal.lista.botoes.append(BotaoConta(self.conta))   # botão da conta (canto)
         self.menu_principal.lista.botoes.append(BotaoConquistas(self.conquistas))   # por baixo da engrenagem
+        self.menu_principal.lista.botoes.append(BotaoGolos())                       # por baixo da taça
 
     def _atualizar_equipamentos(self):
         """Recalcula os equipamentos das duas equipas e aplica-os aos jogadores."""
@@ -2380,6 +2410,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
     def draw(self):
         if self.estado == "menu_principal":
             self.menu_principal.draw()
+            self._atualizacao_desenhar()           # versão nova (atualizacoes.py)
             self._desenhar_convite()
             self._online_desenhar_convite_menu()   # desafio de um amigo
         elif self.estado == "menu_selecao":
@@ -2390,6 +2421,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self.ecra_conta.draw()
         elif self.estado == "conquistas":
             self.ecra_conquistas.draw()
+        elif self.estado in ("golos", "golo_ver"):
+            self._golos_draw()
         elif self.estado in ("sonho", "sonho_ligas"):
             self._sonho_draw()
         elif self.estado == "carreira_escolha":
@@ -2431,7 +2464,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         ecras = {"menu_principal": "menu_principal", "menu_selecao": "menu", "carreira_escolha": "ecra_carreira",
                  "carreira": "ecra_campeonato", "cj_criar": "ecra_cj_criar", "cj": "ecra_cj",
                  "controlos": "ecra_controlos", "online": "ecra_online", "teste_escolha": "ecra_teste",
-                 "conta": "ecra_conta", "sonho": "ecra_sonho", "sonho_ligas": "ecra_sonho_ligas"}
+                 "conta": "ecra_conta", "sonho": "ecra_sonho", "sonho_ligas": "ecra_sonho_ligas",
+                 "golos": "ecra_golos"}
         obj = getattr(self, ecras.get(self.estado, ""), None)
         return (self.estado, id(obj), self.pausado, self.fim_jogo, self.remate_pov is not None)
 

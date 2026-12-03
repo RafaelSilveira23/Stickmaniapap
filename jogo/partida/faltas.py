@@ -22,6 +22,7 @@ import random
 import pygame
 
 import comando
+import teclado
 from ball import REMATE_FORCA
 from remate_pov import RematePOV, MEIA_BOCA
 from sons import som
@@ -426,9 +427,9 @@ class FaltasMixin:
         if comando.ligado():
             opcoes = "A  passar     B  stickada     stick  escolher o colega"
         elif clique:
-            opcoes = "CLIQUE num colega  passar     X  stickada"
+            opcoes = f"CLIQUE num colega  passar     {teclado.nome('remate')}  stickada"
         else:
-            opcoes = "Z  passar     X  stickada     setas  escolher o colega"
+            opcoes = f"{teclado.nome('passe')}  passar     {teclado.nome('remate')}  stickada     setas  escolher o colega"
         caixa = pygame.Rect(0, 0, 560, 50)
         caixa.midbottom = (screen.get_width() // 2, self.rink.rect.bottom - 6)
         fundo = pygame.Surface(caixa.size, pygame.SRCALPHA)

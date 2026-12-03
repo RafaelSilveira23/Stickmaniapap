@@ -17,6 +17,7 @@ import pygame
 import fontes
 from settings import WIDTH, HEIGHT, VERSAO_JOGO
 import comando
+import teclado
 from team import EQUIPAS_LISTA, COMPETICOES, competicao_da_equipa, obter_info_equipa, carregar_logo_equipa
 from ai import DIFICULDADES
 from cores import (definir_equipamentos, cor_linhas_campo, cor_visivel_em_escuro,
@@ -458,25 +459,24 @@ class EcraEscolhaTeste:
 # Ecrã de Controlos                                                      #
 # ====================================================================== #
 
+# Teclado: (secção, [(ação de teclado.py ou None, tecla fixa, descrição)]). As teclas das ações
+# mudam-se nas definições (teclado.py); as fixas não.
 CONTROLOS = [
     ("MOVIMENTO", [
-        ("W A S D  /  Setas", "Mover o jogador"),
-        ("SHIFT", "Sprint (correr mais rápido)"),
-        ("C  /  TAB  /  ESPAÇO", "Trocar de jogador (carreira de jogador: pedir a bola)"),
+        (None, "W A S D  /  Setas", "Mover o jogador"),
+        ("sprint", None, "Sprint (correr mais rápido)"),
+        ("trocar", None, "Trocar de jogador (carreira de jogador: pedir a bola)"),
     ]),
     ("COM A BOLA", [
-        ("Z  /  Clique no colega", "Passe (escolhe o tipo nas definições)"),
-        ("X", "Remate na primeira pessoa"),
-        ("V  (+ setas)", "Finta: engana para um lado e corta para o outro"),
-        ("F", "Roleta: dá uma volta com a bola e passa pelo defesa"),
-        ("Rato  /  Setas", "Apontar à baliza (no remate)"),
-        ("Manter X  /  Clique", "Força do remate (larga para rematar)"),
+        ("passe", None, "Passe (ou clicar no colega, nas definições)"),
+        ("remate", None, "Remate: aponta com o rato, mantém para a força"),
+        ("finta", None, "Finta: engana para um lado e corta para o outro"),
+        ("roleta", None, "Roleta: dá uma volta com a bola e passa pelo defesa"),
     ]),
     ("JOGO", [
-        ("ESC  /  P", "Pausa (no ecrã do remate, ESC cancela o remate)"),
-        ("B", "Substituição: sai o jogador mais cansado e entra um do banco"),
-        ("Q", "Tática: equilibrado, pressão alta ou defender"),
-        ("F4", "Mudar a dificuldade da IA"),
+        (None, "ESC  /  P", "Pausa (no ecrã do remate, ESC cancela o remate)"),
+        ("substituir", None, "Substituição: sai o jogador mais cansado"),
+        ("tatica", None, "Tática: equilibrado, pressão alta ou defender"),
     ]),
 ]
 
@@ -526,10 +526,12 @@ def _interruptor(surf, centro, ligado: bool, k_foco: float):
 class EcraControlos:
     """
     Ecrã de DEFINIÇÕES (abre na engrenagem do menu principal e nas «Definições» da pausa):
-    à esquerda a lista de teclas, à direita o ecrã inteiro, o estilo arcade e o volume do som.
+    à esquerda os controlos (o esquema de teclas e a tecla de cada ação, que se pode mudar),
+    à direita o ecrã inteiro, o estilo arcade e o volume do som.
     """
-    # Itens que podem ter o foco (setas ↑ ↓)
-    ITENS = ("ecra", "arcade", "passe", "repeticao", "efeitos", "publico", "voltar")
+    # Itens que podem ter o foco (setas ↑ ↓). Os "k_..." são as ações do teclado (teclado.py).
+    ITENS_TECLAS = ("esquema",) + tuple("k_" + a for _s, linhas in CONTROLOS for a, _t, _d in linhas if a)
+    ITENS = ITENS_TECLAS + ("ecra", "arcade", "passe", "repeticao", "efeitos", "publico", "voltar")
 
     def __init__(self, screen: pygame.Surface):
         self.screen = screen
@@ -537,7 +539,7 @@ class EcraControlos:
         self.ecra_inteiro = False          # o Game atualiza isto antes de desenhar
         self.estilo_arcade = True
         self.repeticao = True               # repetição dos golos (repeticao.py)
-        self.tipo_passe = "z"               # "z" (tecla Z) ou "clique" (clicar no colega)
+        self.tipo_passe = "z"               # "z" (tecla do passe) ou "clique" (clicar no colega)
         self.vol_efeitos = 0.8              # 0.0 a 1.0 (o Game lê e grava)
         self.vol_publico = 0.5
         self.arena = None                   # fundo (pavilhão desfocado), dado pelo Game
@@ -546,7 +548,30 @@ class EcraControlos:
         self.foco = self.ITENS.index("voltar")
         self._k_foco = [0.0] * len(self.ITENS)
         self._a_arrastar = None             # barra de volume que está a ser arrastada com o rato
+        self.a_mudar = None                 # ação à espera da tecla nova (teclado.py)
+        self.aviso, self._aviso_t = "", 0.0
         self.rect_painel_teclas = pygame.Rect(70, 118, 730, 500)
+        c = self.rect_painel_teclas
+        # Esquema de teclas: três opções lado a lado
+        self.rect_esquema = pygame.Rect(c.left + 16, c.top + 54, c.width - 32, 44)
+        self.rects_opcoes = []
+        larg = 136
+        x0 = c.right - 30 - 3 * larg
+        for k, nome in enumerate(teclado.ORDEM_ESQUEMAS):
+            self.rects_opcoes.append((nome, pygame.Rect(x0 + k * larg, self.rect_esquema.centery - 16, larg, 32)))
+        # Linhas das ações (e as fixas), com a posição y de cada uma
+        self.linhas_teclas = {}              # ação -> retângulo da linha
+        self._layout = []                    # (tipo, ação ou secção, tecla fixa, descrição, y)
+        y = c.top + 120
+        for secao, linhas in CONTROLOS:
+            self._layout.append(("secao", secao, None, None, y))
+            y += 25
+            for acao, fixa, desc in linhas:
+                self._layout.append(("linha", acao, fixa, desc, y))
+                if acao:
+                    self.linhas_teclas[acao] = pygame.Rect(c.left + 16, y - 13, c.width - 32, 26)
+                y += 27
+            y += 6
         p = self.rect_painel_ecra = pygame.Rect(830, 118, 380, 500)
         self.linhas = {
             "ecra": pygame.Rect(p.left + 16, p.top + 46, p.width - 32, 46),
@@ -556,7 +581,7 @@ class EcraControlos:
             "efeitos": pygame.Rect(p.left + 16, p.top + 282, p.width - 32, 46),
             "publico": pygame.Rect(p.left + 16, p.top + 330, p.width - 32, 46),
         }
-        # Seletor do tipo de passe: duas metades, "Z" e "CLIQUE"
+        # Seletor do tipo de passe: duas metades, a tecla do passe e "CLIQUE"
         self.rect_seletor_passe = pygame.Rect(0, 0, 132, 32)
         self.rect_seletor_passe.midright = (p.right - 30, self.linhas["passe"].centery)
         self.rect_interruptor = pygame.Rect(0, 0, 64, 32)
@@ -569,6 +594,32 @@ class EcraControlos:
                        for k in ("efeitos", "publico")}
 
     # ------------------------------------------------------------------ #
+    def _itens(self):
+        """Com um comando ligado o painel mostra os botões dele e as teclas não se escolhem."""
+        return self.ITENS[len(self.ITENS_TECLAS):] if comando.ligado() else self.ITENS
+
+    def _mover_foco(self, passo: int):
+        itens = self._itens()
+        atual = self.ITENS[self.foco]
+        k = itens.index(atual) if atual in itens else 0
+        self.foco = self.ITENS.index(itens[(k + passo) % len(itens)])
+
+    def _avisar(self, txt: str):
+        self.aviso, self._aviso_t = txt, 3.0
+
+    def _escolher_esquema(self, nome: str) -> str:
+        self.a_mudar = None
+        teclado.escolher_esquema(nome)
+        if nome == "medida":
+            self._avisar("Clica numa ação (ou ENTER) e carrega na tecla que queres")
+        else:
+            self._avisar(f"Esquema {teclado.NOME_ESQUEMA[nome]}")
+        return "teclas"
+
+    def _rodar_esquema(self, passo: int) -> str:
+        ordem = teclado.ORDEM_ESQUEMAS
+        return self._escolher_esquema(ordem[(ordem.index(teclado.esquema) + passo) % len(ordem)])
+
     def _mudar_volume(self, qual: str, valor: float) -> str:
         valor = round(max(0.0, min(1.0, valor)) * 20) / 20       # passos de 5 %
         if qual == "efeitos":
@@ -581,22 +632,52 @@ class EcraControlos:
         b = self.barras[qual]
         return (x - b.left) / b.width
 
-    def handle_event(self, event) -> str | None:
-        """Devolve 'voltar', 'ecra_inteiro', 'estilo_arcade', 'tipo_passe', 'volume_efeitos',
-        'volume_publico', 'sair' ou None."""
+    def _evento_tecla_nova(self, event) -> str | None:
+        """À espera da tecla nova para a ação self.a_mudar."""
         if event.type == pygame.QUIT:
             return "sair"
+        if event.type == pygame.KEYDOWN and not getattr(event, "comando", False):
+            acao, self.a_mudar = self.a_mudar, None
+            if event.key == pygame.K_ESCAPE:
+                return "mover"
+            aviso = teclado.mudar_tecla(acao, event.key)
+            if aviso and aviso.startswith("Essa tecla"):
+                self._avisar(aviso)
+                self.a_mudar = acao               # continua à espera de outra tecla
+                return None
+            nome_acao = teclado.NOME_CURTO[acao]
+            self._avisar(aviso or f"{nome_acao}: {teclado.nome(acao)}")
+            return "teclas"
+        if event.type == pygame.MOUSEBUTTONDOWN:
+            self.a_mudar = None                   # clicar fora cancela
+            return "mover"
+        return None
+
+    def handle_event(self, event) -> str | None:
+        """Devolve 'voltar', 'ecra_inteiro', 'estilo_arcade', 'tipo_passe', 'volume_efeitos',
+        'volume_publico', 'teclas' (mudou o teclado), 'mover', 'sair' ou None."""
+        if event.type == pygame.QUIT:
+            return "sair"
+        if self.a_mudar is not None:
+            return self._evento_tecla_nova(event)
+        if self.ITENS[self.foco] not in self._itens():
+            self.foco = self.ITENS.index("voltar")
         item = self.ITENS[self.foco]
         if event.type == pygame.KEYDOWN:
             if event.key in (pygame.K_ESCAPE, pygame.K_BACKSPACE):
                 return "voltar"
             if event.key in (pygame.K_UP, pygame.K_w):
-                self.foco = (self.foco - 1) % len(self.ITENS)
+                self._mover_foco(-1)
                 return "mover"
             if event.key in (pygame.K_DOWN, pygame.K_s, pygame.K_TAB):
-                self.foco = (self.foco + 1) % len(self.ITENS)
+                self._mover_foco(1)
                 return "mover"
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE):
+                if item == "esquema":
+                    return self._rodar_esquema(1)
+                if item.startswith("k_"):
+                    self.a_mudar = item[2:]
+                    return "mover"
                 if item == "ecra":
                     return "ecra_inteiro"
                 if item == "arcade":
@@ -608,7 +689,10 @@ class EcraControlos:
                 if item == "voltar":
                     return "voltar"
             if event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d):
-                passo = 0.1 if event.key in (pygame.K_RIGHT, pygame.K_d) else -0.1
+                direita = event.key in (pygame.K_RIGHT, pygame.K_d)
+                passo = 0.1 if direita else -0.1
+                if item == "esquema":
+                    return self._rodar_esquema(1 if direita else -1)
                 if item == "ecra":
                     return "ecra_inteiro"
                 if item == "arcade":
@@ -623,27 +707,30 @@ class EcraControlos:
         if event.type == pygame.MOUSEMOTION:
             if self._a_arrastar:
                 return self._mudar_volume(self._a_arrastar, self._valor_do_rato(self._a_arrastar, event.pos[0]))
-            for i, k in enumerate(self.ITENS):
-                r = self.btn_voltar.rect if k == "voltar" else self.linhas[k]
-                if r.collidepoint(event.pos):
-                    self.foco = i
+            for k in self._itens():
+                r = self._rect_item(k)
+                if r is not None and r.collidepoint(event.pos):
+                    self.foco = self.ITENS.index(k)
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1:
             self._a_arrastar = None
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             if self.btn_voltar.por_cima(event.pos):
                 return "voltar"
-            if self.linhas["ecra"].collidepoint(event.pos):
-                self.foco = 0
-                return "ecra_inteiro"
-            if self.linhas["arcade"].collidepoint(event.pos):
-                self.foco = 1
-                return "estilo_arcade"
-            if self.linhas["passe"].collidepoint(event.pos):
-                self.foco = self.ITENS.index("passe")
-                return "tipo_passe"
-            if self.linhas["repeticao"].collidepoint(event.pos):
-                self.foco = self.ITENS.index("repeticao")
-                return "repeticao"
+            if not comando.ligado():
+                for nome, r in self.rects_opcoes:
+                    if r.collidepoint(event.pos):
+                        self.foco = self.ITENS.index("esquema")
+                        return self._escolher_esquema(nome)
+                for acao, r in self.linhas_teclas.items():
+                    if r.collidepoint(event.pos):
+                        self.foco = self.ITENS.index("k_" + acao)
+                        self.a_mudar = acao
+                        return "mover"
+            for k, acao in (("ecra", "ecra_inteiro"), ("arcade", "estilo_arcade"),
+                            ("passe", "tipo_passe"), ("repeticao", "repeticao")):
+                if self.linhas[k].collidepoint(event.pos):
+                    self.foco = self.ITENS.index(k)
+                    return acao
             for k in ("efeitos", "publico"):
                 if self.linhas[k].collidepoint(event.pos):
                     self.foco = self.ITENS.index(k)
@@ -651,8 +738,18 @@ class EcraControlos:
                     return self._mudar_volume(k, self._valor_do_rato(k, event.pos[0]))
         return None
 
+    def _rect_item(self, k: str):
+        if k == "voltar":
+            return self.btn_voltar.rect
+        if k == "esquema":
+            return self.rect_esquema
+        if k.startswith("k_"):
+            return self.linhas_teclas[k[2:]]
+        return self.linhas.get(k)
+
     def update(self, dt: float):
         self.t += dt
+        self._aviso_t = max(0.0, self._aviso_t - dt)
         for i in range(len(self.ITENS)):
             alvo = 1.0 if i == self.foco else 0.0
             self._k_foco[i] += (alvo - self._k_foco[i]) * min(1.0, dt * 12)
@@ -679,22 +776,88 @@ class EcraControlos:
         pygame.draw.circle(s, (60, 140, 255), (x, b.centery), raio, 2)
         texto(s, f"{round(valor * 100)}%", 13, COR_TEXTO_SUAVE, (b.right + 26, b.centery))
 
-    def _seletor_passe(self, s, k: float):
-        """Duas metades lado a lado ("Z" | "CLIQUE"); a escolhida fica acesa."""
-        r = self.rect_seletor_passe
+    def _seletor(self, s, partes, k: float):
+        """Opções lado a lado [(rect, nome, escolhida)]; a escolhida fica acesa."""
+        r = partes[0][0].unionall([p[0] for p in partes[1:]])
         if k > 0.02:
             halo = brilho_retangulo(r.size, (90, 160, 255), 16, 12, 140).copy()
             halo.set_alpha(int(255 * k))
             s.blit(halo, (r.x - 12, r.y - 12))
         pygame.draw.rect(s, (30, 44, 80), r, border_radius=16)
-        metade = r.width // 2
-        for i, (valor, nome) in enumerate((("z", "Z"), ("clique", "CLIQUE"))):
-            parte = pygame.Rect(r.left + i * metade, r.top, metade, r.height)
-            escolhido = self.tipo_passe == valor
+        for parte, nome, escolhido in partes:
             if escolhido:
                 pygame.draw.rect(s, (40, 190, 100), parte.inflate(-4, -4), border_radius=14)
             texto(s, nome, 13, (255, 255, 255) if escolhido else COR_TEXTO_SUAVE, parte.center)
         pygame.draw.rect(s, (80, 110, 170), r, 2, border_radius=16)
+
+    def _seletor_passe(self, s, k: float):
+        """Duas metades: a tecla do passe e "CLIQUE"; a escolhida fica acesa."""
+        r = self.rect_seletor_passe
+        metade = r.width // 2
+        self._seletor(s, [(pygame.Rect(r.left + i * metade, r.top, metade, r.height), nome, self.tipo_passe == valor)
+                          for i, (valor, nome) in enumerate((("z", teclado.nome("passe")), ("clique", "CLIQUE")))], k)
+
+    @staticmethod
+    def _tecla_desenhada(s, nome: str, x: int, y: int, acesa: bool = False):
+        """'Tecla' desenhada como uma tecla de teclado, com o lado esquerdo em x e o centro em y."""
+        img = fonte(13).render(nome, True, (255, 255, 255))
+        tecla_r = pygame.Rect(x, y - 13, img.get_width() + 22, 26)
+        pygame.draw.rect(s, (12, 20, 40), tecla_r.move(0, 3), border_radius=6)
+        if acesa:
+            gradiente_vertical(s, tecla_r, (230, 180, 60), (170, 120, 30), raio=6)
+        else:
+            gradiente_vertical(s, tecla_r, (44, 66, 118), (28, 44, 86), raio=6)
+        pygame.draw.rect(s, (90, 130, 210), tecla_r, 1, border_radius=6)
+        s.blit(img, img.get_rect(center=tecla_r.center))
+        return tecla_r
+
+    def _desenhar_teclado(self, s, caixa):
+        """Painel da esquerda sem comando: o esquema e a tecla de cada ação (clica para mudar)."""
+        texto(s, "CONTROLOS", 18, COR_TEXTO, (caixa.left + 30, caixa.top + 28), ancora="midleft")
+        texto(s, "clica numa ação para mudar a tecla", 12, COR_TEXTO_SUAVE, (caixa.right - 30, caixa.top + 28),
+              ancora="midright", negrito=False)
+        i = self.ITENS.index("esquema")
+        self._destaque(s, self.rect_esquema, self._k_foco[i])
+        texto(s, "Esquema", 16, COR_TEXTO, (caixa.left + 30, self.rect_esquema.centery - 8), ancora="midleft")
+        texto(s, "mexer é sempre com WASD ou as setas", 11, COR_TEXTO_SUAVE,
+              (caixa.left + 30, self.rect_esquema.centery + 11), ancora="midleft", negrito=False)
+        self._seletor(s, [(r, teclado.NOME_ESQUEMA[nome], teclado.esquema == nome) for nome, r in self.rects_opcoes],
+                      self._k_foco[i])
+        for tipo, acao, fixa, desc, y in self._layout:
+            if tipo == "secao":
+                texto(s, acao, 13, COR_DESTAQUE, (caixa.left + 30, y), ancora="midleft")
+                pygame.draw.line(s, (40, 65, 120), (caixa.left + 140, y), (caixa.right - 30, y), 1)
+                continue
+            if acao:
+                self._destaque(s, self.linhas_teclas[acao], self._k_foco[self.ITENS.index("k_" + acao)])
+            if acao and self.a_mudar == acao:
+                r = self._tecla_desenhada(s, "?", caixa.left + 30, y, acesa=math.sin(self.t * 8) > 0)
+                texto(s, "carrega na tecla nova  •  ESC cancela", 14, (255, 215, 90), (r.right + 14, y),
+                      ancora="midleft")
+                continue
+            nome = fixa if fixa else teclado.nome(acao, todas=True)
+            if acao == "finta":
+                nome += "  (+ setas)"
+            self._tecla_desenhada(s, nome, caixa.left + 30, y)
+            texto(s, desc, 14, (210, 225, 250), (caixa.left + 270, y), ancora="midleft", negrito=False)
+        if self._aviso_t > 0:
+            img = fonte(13).render(self.aviso, True, (255, 215, 90))
+            img.set_alpha(int(255 * min(1.0, self._aviso_t / 0.4)))
+            s.blit(img, img.get_rect(center=(caixa.centerx, caixa.bottom - 16)))
+
+    def _desenhar_comando(self, s, caixa):
+        """Painel da esquerda com um comando ligado: os botões dele."""
+        texto(s, "CONTROLOS  •  COMANDO", 18, COR_TEXTO, (caixa.left + 30, caixa.top + 28), ancora="midleft")
+        y = caixa.top + 62
+        for secao, linhas in CONTROLOS_COMANDO:
+            texto(s, secao, 13, COR_DESTAQUE, (caixa.left + 30, y), ancora="midleft")
+            pygame.draw.line(s, (40, 65, 120), (caixa.left + 130, y), (caixa.right - 30, y), 1)
+            y += 27
+            for tecla, descricao in linhas:
+                self._tecla_desenhada(s, tecla, caixa.left + 30, y)
+                texto(s, descricao, 14, (210, 225, 250), (caixa.left + 270, y), ancora="midleft", negrito=False)
+                y += 25
+            y += 6
 
     def draw(self, por_cima_do_jogo: bool = False):
         s = self.screen
@@ -712,52 +875,34 @@ class EcraControlos:
         # ── Painel dos controlos ─────────────────────────────────────────
         caixa = self.rect_painel_teclas
         painel(s, caixa, alpha=228)
-        com_comando = comando.ligado()
-        texto(s, "CONTROLOS  •  COMANDO" if com_comando else "CONTROLOS", 18, COR_TEXTO,
-              (caixa.left + 30, caixa.top + 28), ancora="midleft")
-        y = caixa.top + 62
-        lista = CONTROLOS_COMANDO if com_comando else CONTROLOS
-        # Com muitas linhas ficam mais juntas, para caberem no painel
-        passo_linha = 29 if sum(len(l) for _s, l in lista) <= 11 else 25
-        for secao, linhas in lista:
-            texto(s, secao, 13, COR_DESTAQUE, (caixa.left + 30, y), ancora="midleft")
-            pygame.draw.line(s, (40, 65, 120), (caixa.left + 130, y), (caixa.right - 30, y), 1)
-            y += 27
-            for tecla, descricao in linhas:
-                # "Tecla" desenhada como uma tecla de teclado
-                f = fonte(13)
-                img = f.render(tecla, True, (255, 255, 255))
-                tecla_r = pygame.Rect(caixa.left + 30, y - 13, img.get_width() + 22, 26)
-                pygame.draw.rect(s, (12, 20, 40), tecla_r.move(0, 3), border_radius=6)
-                gradiente_vertical(s, tecla_r, (44, 66, 118), (28, 44, 86), raio=6)
-                pygame.draw.rect(s, (90, 130, 210), tecla_r, 1, border_radius=6)
-                s.blit(img, img.get_rect(center=tecla_r.center))
-                texto(s, descricao, 14, (210, 225, 250), (caixa.left + 270, y), ancora="midleft", negrito=False)
-                y += passo_linha
-            y += 6
+        if comando.ligado():
+            self._desenhar_comando(s, caixa)
+        else:
+            self._desenhar_teclado(s, caixa)
 
         # ── Painel do ecrã e do som ──────────────────────────────────────
         caixa = self.rect_painel_ecra
         painel(s, caixa, alpha=228)
         texto(s, "JOGO", 16, COR_DESTAQUE, (caixa.left + 30, caixa.top + 28), ancora="midleft")
+        i_ecra, i_arcade = self.ITENS.index("ecra"), self.ITENS.index("arcade")
         linha = self.linhas["ecra"]
-        self._destaque(s, linha, self._k_foco[0])
+        self._destaque(s, linha, self._k_foco[i_ecra])
         texto(s, "Ecrã inteiro", 16, COR_TEXTO, (caixa.left + 30, linha.centery - 8), ancora="midleft")
         texto(s, "Atalho: F11", 12, COR_TEXTO_SUAVE, (caixa.left + 30, linha.centery + 12),
               ancora="midleft", negrito=False)
-        _interruptor(s, self.rect_interruptor.center, self.ecra_inteiro, self._k_foco[0])
+        _interruptor(s, self.rect_interruptor.center, self.ecra_inteiro, self._k_foco[i_ecra])
         linha = self.linhas["arcade"]
-        self._destaque(s, linha, self._k_foco[1])
+        self._destaque(s, linha, self._k_foco[i_arcade])
         texto(s, "Estilo arcade", 16, COR_TEXTO, (caixa.left + 30, linha.centery - 8), ancora="midleft")
         texto(s, "golos e impactos com mais energia", 11, COR_TEXTO_SUAVE, (caixa.left + 30, linha.centery + 12),
               ancora="midleft", negrito=False)
-        _interruptor(s, self.rect_interruptor_arcade.center, self.estilo_arcade, self._k_foco[1])
+        _interruptor(s, self.rect_interruptor_arcade.center, self.estilo_arcade, self._k_foco[i_arcade])
         i_passe = self.ITENS.index("passe")
         linha = self.linhas["passe"]
         self._destaque(s, linha, self._k_foco[i_passe])
         texto(s, "Tipo de passe", 16, COR_TEXTO, (caixa.left + 30, linha.centery - 8), ancora="midleft")
-        texto(s, "tecla Z ou clicar no colega", 11, COR_TEXTO_SUAVE, (caixa.left + 30, linha.centery + 12),
-              ancora="midleft", negrito=False)
+        texto(s, f"tecla {teclado.nome('passe')} ou clicar no colega", 11, COR_TEXTO_SUAVE,
+              (caixa.left + 30, linha.centery + 12), ancora="midleft", negrito=False)
         self._seletor_passe(s, self._k_foco[i_passe])
         i_rep = self.ITENS.index("repeticao")
         linha = self.linhas["repeticao"]
@@ -792,8 +937,8 @@ class EcraControlos:
               (caixa.left + 112, y + 92), ancora="midleft", negrito=False)
 
         self.btn_voltar.draw(s, (-1, -1), focado=self.ITENS[self.foco] == "voltar")
-        texto(s, "↑ ↓  escolher     ← →  ajustar     ENTER  confirmar     ESC  voltar", 12, (120, 145, 195),
-              (WIDTH // 2, HEIGHT - 16), negrito=False)
+        texto(s, "↑ ↓  escolher     ← →  ajustar     ENTER  confirmar ou mudar a tecla     ESC  voltar", 12,
+              (120, 145, 195), (WIDTH // 2, HEIGHT - 16), negrito=False)
 
 
 # ====================================================================== #

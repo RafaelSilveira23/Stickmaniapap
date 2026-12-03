@@ -16,28 +16,29 @@ import math
 import pygame
 
 import comando
+import teclado
 from componentes import texto
 from sons import som
 
 # (chave, título, texto com teclado, texto com comando)
 MISSOES = [
     ("mexer", "PATINAR",
-     "Patina até ao círculo amarelo com WASD ou as setas. Mantém SHIFT para acelerar.",
+     "Patina até ao círculo amarelo com WASD ou as setas. Mantém {sprint} para acelerar.",
      "Patina até ao círculo amarelo com o stick. Mantém RB para acelerar."),
     ("passe", "PASSE",
-     "Vira-te para o colega e passa-lhe a bola com Z.",
+     "Vira-te para o colega e passa-lhe a bola com {passe}.",
      "Vira-te para o colega e passa-lhe a bola com A."),
     ("remate", "STICKADA",
-     "Carrega em X para rematar: aponta com o rato ou as setas, mantém X para ganhar força e larga. Marca golo!",
+     "Carrega em {remate} para rematar: aponta com o rato ou as setas, mantém {remate} para ganhar força e larga. Marca golo!",
      "Carrega em B para rematar: aponta com o stick, mantém B para ganhar força e larga. Marca golo!"),
     ("finta", "FINTA",
-     "O defesa vem aí. Faz uma finta com V (com uma seta escolhes o lado) e fica com a bola.",
+     "O defesa vem aí. Faz uma finta com {finta} (com uma seta escolhes o lado) e fica com a bola.",
      "O defesa vem aí. Faz uma finta com Y (com o stick escolhes o lado) e fica com a bola."),
     ("roleta", "ROLETA",
-     "Deixa o defesa chegar perto e faz uma roleta com F: dás uma volta com a bola colada ao stick.",
+     "Deixa o defesa chegar perto e faz uma roleta com {roleta}: dás uma volta com a bola colada ao stick.",
      "Deixa o defesa chegar perto e faz uma roleta com LB: dás uma volta com a bola colada ao stick."),
     ("livre", "LIVRE",
-     "Falta a teu favor! O jogo fica parado até bateres o livre: passa ao colega (Z) ou remata (X).",
+     "Falta a teu favor! O jogo fica parado até bateres o livre: passa ao colega ({passe}) ou remata ({remate}).",
      "Falta a teu favor! O jogo fica parado até bateres o livre: passa ao colega (A) ou remata (B)."),
     ("livre_direto", "LIVRE DIRETO",
      "Falta grave perto da baliza: livre direto. Só tu contra o guarda-redes. Marca golo!",
@@ -318,7 +319,7 @@ class TutorialMixin:
             texto(s, f"MISSÃO {t['i'] + 1} DE {len(MISSOES)}  •  {titulo}", 17, (255, 215, 80),
                   (caixa.left + 20, caixa.top + 18), ancora="midleft")
             self._tut_pontos(s, caixa.right - 20, caixa.top + 18)
-            texto(s, txt_comando if comando.ligado() else txt_teclado, 15, (230, 238, 255),
+            texto(s, txt_comando if comando.ligado() else teclado.formatar(txt_teclado), 15, (230, 238, 255),
                   (caixa.left + 20, caixa.top + 48), ancora="midleft", negrito=False)
         if t["aviso"] is not None:
             msg, cor, _r = t["aviso"]
