@@ -190,7 +190,7 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
   <a class="botao" href="https://github.com/RafaelSilveira23/Stickmaniapap/raw/main/download/StickMania-Instalar.exe" download>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
     Descarregar grátis</a>
-  <div class="info">Windows 10 e 11 &nbsp;•&nbsp; <span id="tamanho">64 MB</span> &nbsp;•&nbsp; Versão 50</div>
+  <div class="info">Windows 10 e 11 &nbsp;•&nbsp; <span id="tamanho">64 MB</span> &nbsp;•&nbsp; Versão 51</div>
   <div><span class="ao-vivo" id="aoVivo"><i></i><span>A ver quem está online…</span></span></div>
   <div class="ecra"><img src="img/menu_principal.jpg" alt="Menu principal do StickMania" width="1280" height="720"></div>
   <div class="numeros">
@@ -202,7 +202,7 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
 </div></header>
 
 <section id="novidades" class="alt"><div class="w aparece">
-  <span class="etiqueta">VERSÃO 50</span>
+  <span class="etiqueta">VERSÕES 50 E 51</span>
   <h2>O que há de novo</h2>
   <p class="intro">Os jogos ficaram mais parecidos com o hóquei a sério: os jogadores cansam-se, o treinador muda a tática e a Taça decide-se nos penáltis.</p>
   <div class="novas">
@@ -212,6 +212,8 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
     <div class="cartao"><img src="img/ecra_carregamento.jpg" alt="Ecrã de carregamento do jogo" loading="lazy"><div><h3>Ecrã de carregamento</h3><p>O jogo já não abre de repente: aparece um ecrã com o emblema, uma barra com a bola a rolar e dicas para jogares melhor.</p></div></div>
   </div>
   <div class="extra">
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l14 8-14 8V4z"/></svg><span><b>Golos guardados</b>Na repetição de um golo carrega em G para o guardar e volta a vê-lo quando quiseres, na galeria do menu principal.</span></div>
+    <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span><b>Escolhe as teclas</b>WASD para mexer e J, K, L para jogar, ou cada ação na tecla que quiseres, nas definições.</span></div>
     <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5zM15.5 8.5a5 5 0 010 7M19 5a10 10 0 010 14"/></svg><span><b>Sons reais</b>Passes, remates, postes, apito e público passaram a ser gravações verdadeiras, com o eco de um pavilhão.</span></div>
     <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><b>Bola de saída</b>O jogo só começa quando jogas a bola, no início de cada parte e depois de cada golo.</span></div>
   </div>
@@ -253,21 +255,34 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
 
 <section id="controlos" class="alt"><div class="w aparece">
   <h2>Controlos</h2>
-  <p class="intro">Joga com o teclado ou com um comando (Xbox, PlayStation e outros). Podes ver tudo também nas definições do jogo.</p>
+  <p class="intro">Joga com o teclado ou com um comando (Xbox, PlayStation e outros). No teclado escolhes o esquema nas definições do jogo, ou mudas cada tecla à tua medida.</p>
   <div class="separadores" role="tablist">
-    <button role="tab" aria-selected="true" data-sep="teclado">Teclado</button>
+    <button role="tab" aria-selected="true" data-sep="teclado">Clássico</button>
+    <button role="tab" aria-selected="false" data-sep="maodireita">WASD + J K L</button>
     <button role="tab" aria-selected="false" data-sep="comando">Comando</button>
   </div>
   <div class="teclas" id="teclado">
-    <div class="tecla"><kbd>WASD</kbd> Mover o jogador</div>
+    <div class="tecla"><kbd>WASD</kbd> Mover o jogador (ou setas)</div>
     <div class="tecla"><kbd>SHIFT</kbd> Sprint</div>
     <div class="tecla"><kbd>Z</kbd> Passar</div>
     <div class="tecla"><kbd>X</kbd> Rematar</div>
     <div class="tecla"><kbd>V</kbd> Finta</div>
     <div class="tecla"><kbd>F</kbd> Roleta</div>
     <div class="tecla"><kbd>C</kbd> Trocar de jogador</div>
-    <div class="tecla nova"><kbd>B</kbd> Substituição</div>
-    <div class="tecla nova"><kbd>Q</kbd> Mudar a tática</div>
+    <div class="tecla"><kbd>B</kbd> Substituição</div>
+    <div class="tecla"><kbd>Q</kbd> Mudar a tática</div>
+    <div class="tecla"><kbd>ESC</kbd> Pausa</div>
+  </div>
+  <div class="teclas" id="maodireita" hidden>
+    <div class="tecla"><kbd>WASD</kbd> Mover o jogador</div>
+    <div class="tecla nova"><kbd>ESPAÇO</kbd> Sprint (ou SHIFT)</div>
+    <div class="tecla nova"><kbd>J</kbd> Passar</div>
+    <div class="tecla nova"><kbd>K</kbd> Rematar</div>
+    <div class="tecla nova"><kbd>I</kbd> Finta</div>
+    <div class="tecla nova"><kbd>O</kbd> Roleta</div>
+    <div class="tecla nova"><kbd>L</kbd> Trocar de jogador</div>
+    <div class="tecla"><kbd>B</kbd> Substituição</div>
+    <div class="tecla"><kbd>Q</kbd> Mudar a tática</div>
     <div class="tecla"><kbd>ESC</kbd> Pausa</div>
   </div>
   <div class="teclas" id="comando" hidden>
@@ -292,6 +307,7 @@ footer{border-top:1px solid var(--linha);padding:28px 0;text-align:center;color:
     <details><summary>Preciso de internet para jogar?</summary><p>Não. O jogo rápido, a carreira e a carreira de jogador funcionam sem internet. Só o jogo online, o ranking, a Equipa de Sonho e as gravações na nuvem precisam de ligação.</p></details>
     <details><summary>Porque é que o Windows diz que protegeu o computador?</summary><p>Porque o instalador não tem uma assinatura digital paga, como acontece com quase todos os projetos de escola. Carrega em «Mais informações» e «Executar mesmo assim».</p></details>
     <details><summary>O jogo online demora a ligar. É normal?</summary><p>Sim, às vezes. O servidor é grátis e adormece quando ninguém joga. A primeira ligação pode demorar até um minuto; depois é rápido.</p></details>
+    <details><summary>Como sei se há uma versão nova?</summary><p>O jogo avisa-te: quando sai uma versão nova, aparece um cartão no canto do menu principal. Clica nele para vir a esta página e instala por cima da que tens.</p></details>
     <details><summary>Perco as carreiras se instalar uma versão nova?</summary><p>Não. Os jogos ficam gravados à parte do jogo. Se tiveres conta, ficam também guardados na nuvem e podes continuar noutro computador.</p></details>
     <details><summary>A conta pede dados pessoais?</summary><p>Não. Só uma alcunha e uma palavra-passe. Vê a <a href="privacidade.html">política de privacidade</a>.</p></details>
     <details><summary>Funciona em Mac ou telemóvel?</summary><p>Por agora só em Windows 10 e 11.</p></details>
@@ -323,8 +339,7 @@ links.addEventListener('click', e => { if (e.target.tagName === 'A') { links.cla
 // Separadores teclado / comando
 document.querySelectorAll('.separadores button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('.separadores button').forEach(o => o.setAttribute('aria-selected', o === b));
-  document.getElementById('teclado').hidden = b.dataset.sep !== 'teclado';
-  document.getElementById('comando').hidden = b.dataset.sep !== 'comando';
+  document.querySelectorAll('#controlos .teclas').forEach(t => t.hidden = t.id !== b.dataset.sep);
 }));
 
 // Clicar numa imagem abre-a em grande
