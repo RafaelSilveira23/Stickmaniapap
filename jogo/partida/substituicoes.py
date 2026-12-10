@@ -207,6 +207,7 @@ class SubstituicoesMixin:
             pygame.draw.rect(screen, (10, 14, 24), (x - 1, y - 1, w + 2, 6), border_radius=3)
             cor = cor_energia(j.energia)
             pygame.draw.rect(screen, cor, (x, y, max(1, round(w * j.energia)), 4), border_radius=2)
+            self._daltonico_numero_energia(screen, j, x + w + 4, y)          # daltonico.py
 
 
 def cor_energia(e: float):

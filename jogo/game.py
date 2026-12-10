@@ -49,6 +49,15 @@ from sonho_menu import SonhoMixin
 from carregamento import EcraCarregamento
 from golos_menu import GolosMixin, BotaoGolos
 from atualizacoes import AtualizacaoMixin
+from estatisticas import EstatisticasMixin
+from passe_forte import PasseForteMixin, PASSE_NORMAL
+from treino_livre import TreinoLivreMixin
+from comentador import ComentadorMixin
+from intervalo import IntervaloMixin
+from entrada import EntradaMixin
+from daltonico import DaltonicoMixin
+import cores
+import dificuldade_auto                  # dificuldade AUTO (tem de vir antes dos menus a usarem)
 from substituicoes import SubstituicoesMixin
 from taticas import TaticasMixin
 from desempate import DesempateMixin
@@ -96,7 +105,8 @@ def _mascara_reflexo(largura: int, altura: int, forca: float = 1.0) -> pygame.Su
 
 class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoMixin, TutorialMixin,
            ContaMixin, ConquistasMixin, SonhoMixin, SubstituicoesMixin, TaticasMixin,
-           DesempateMixin, GolosMixin, AtualizacaoMixin):
+           DesempateMixin, GolosMixin, AtualizacaoMixin, EstatisticasMixin, PasseForteMixin,
+           TreinoLivreMixin, ComentadorMixin, IntervaloMixin, EntradaMixin, DaltonicoMixin):
     def __init__(self):
         pygame.init()
         definicoes = self._ler_definicoes()
@@ -104,11 +114,17 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.estilo_arcade = bool(definicoes.get("estilo_arcade", True))
         self.repeticao_golos = bool(definicoes.get("repeticao_golos", True))   # repeticao.py
         self.tutorial_visto = bool(definicoes.get("tutorial_visto", False))    # tutorial.py
+        self.comentarios = bool(definicoes.get("comentarios", True))          # comentador.py
+        self.esconder_emotes = bool(definicoes.get("esconder_emotes", False))  # emotes.py
+        self.daltonico = bool(definicoes.get("daltonico", False))              # daltonico.py
+        cores.DALTONICO = self.daltonico
         self._convite_tutorial = not self.tutorial_visto   # convite no menu principal na 1.ª vez
         # Tipo de passe: "z" (tecla Z, o jogo escolhe o colega) ou "clique" (clicar no colega)
         self.tipo_passe = "clique" if definicoes.get("tipo_passe") == "clique" else "z"
         teclado.carregar(definicoes.get("teclado"))   # teclas escolhidas (teclado.py)
         self._atualizacao_iniciar(definicoes)          # há uma versão nova? (atualizacoes.py, em segundo plano)
+        dificuldade_auto.carregar(definicoes.get("auto", {}))   # nível da dificuldade AUTO
+        self._auto_mudanca = None
         self.screen = self._criar_janela()
         pygame.display.set_caption(TITLE)
         # Ecrã de carregamento: aparece logo e a barra avança a cada parte (carregamento.py)
@@ -438,7 +454,11 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                            "repeticao_golos": self.repeticao_golos, "tutorial_visto": self.tutorial_visto,
                            "tipo_passe": self.tipo_passe, "vol_efeitos": som.vol_efeitos, "vol_publico": som.vol_publico,
                            "teclado": teclado.para_gravar(),
-                           "versao_ignorada": getattr(self, "_versao_ignorada", "")}, f)
+                           "versao_ignorada": getattr(self, "_versao_ignorada", ""),
+                           "auto": dificuldade_auto.para_gravar(),
+                           "comentarios": self.comentarios,
+                           "esconder_emotes": getattr(self, "esconder_emotes", False),
+                           "daltonico": getattr(self, "daltonico", False)}, f)
         except OSError:
             pass          # não conseguir gravar não impede de jogar
 
@@ -463,10 +483,29 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         else:
             som.ui("confirmar")
 
+    def jogo_grande(self) -> bool:
+        """Taça Europeia ou uma das 3 últimas jornadas do campeonato (modo carreira)."""
+        if getattr(self, "eliminatoria", False):
+            return True
+        camp = getattr(self, "carreira", None)
+        if self.modo_carreira and camp is not None and not self.modo_jogador:
+            try:
+                return camp.jornada_atual > camp.total_jornadas - 3
+            except Exception:
+                return False
+        return False
+
+    def _pavilhao_aplicar(self):
+        """Bancada cheia, com bandeiras, e público mais alto nos jogos grandes (rink.definir_lotacao)."""
+        from rink import LOTACAO_NORMAL, LOTACAO_GRANDE
+        self._grande = self.jogo_grande() and not self.modo_teste
+        self.rink.definir_lotacao(LOTACAO_GRANDE if self._grande else LOTACAO_NORMAL)
+        self._nivel_publico = None                 # volta a calcular o som do público
+
     def _atualizar_publico(self):
-        """Barulho de fundo do pavilhão: forte no jogo, baixo na pausa e nos menus."""
+        """Barulho de fundo do pavilhão: forte no jogo (mais num jogo grande), baixo na pausa e nos menus."""
         if self.estado == "jogo" and not self.pausado and not self.fim_jogo:
-            nivel = 1.0
+            nivel = 1.0 if getattr(self, "_grande", False) else 0.8
         elif self.estado in ("jogo", "controlos") and (self.pausado or self.fim_jogo):
             nivel = 0.45 if self.fim_jogo else 0.3
         else:
@@ -474,7 +513,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         if nivel != self._nivel_publico:
             self._nivel_publico = nivel
             som.publico(nivel)
-        som.patins(self._ritmo_patins() if nivel == 1.0 else 0.0)
+        som.patins(self._ritmo_patins() if nivel >= 0.8 else 0.0)
 
     def _ritmo_patins(self) -> float:
         """0 a 1: quão depressa andam os jogadores (para o som das rodas no parquet)."""
@@ -502,16 +541,23 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         Defesa = a bola bate no guarda-redes com força; a baliza diz de que equipa é.
         """
         st = self.stats_jogo
-        if tipo == "tacada" and forca >= 420:
+        if tipo == "tacada" and forca >= 420 and not getattr(self.bola, "foi_passe", False):
             quem = getattr(self.bola, "_cooldown_dono", None)
             equipa = getattr(quem, "equipa", None)
             vx = self.bola.vel.x
             if equipa == "azul" and vx < 0:
                 st["azul"]["remates"] += 1
+                self._est_remate(quem)
             elif equipa == "vermelho" and vx > 0:
                 st["vermelho"]["remates"] += 1
+                self._est_remate(quem)
         elif tipo == "defesa" and forca >= 200:
             st["vermelho" if x < self.rink.rect.centerx else "azul"]["defesas"] += 1
+        # Comentador (comentador.py): a equipa é a da baliza onde foi o lance
+        if tipo == "defesa" and forca >= 380:
+            self._com_dizer("defesa", equipa="vermelho" if x < self.rink.rect.centerx else "azul")
+        elif tipo == "poste" and forca >= 250:
+            self._com_dizer("poste", equipa="vermelho" if x < self.rink.rect.centerx else "azul")
 
     def _contar_posse(self, dt: float):
         dono = self.bola.dono
@@ -523,7 +569,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         a, v = self.stats_jogo["azul"], self.stats_jogo["vermelho"]
         total = a["posse"] + v["posse"]
         pa = round(100 * a["posse"] / total) if total > 0 else 50
+        ba, bv = self.remates_a_baliza("azul"), self.remates_a_baliza("vermelho")
         return [("Remates", a["remates"], v["remates"], str(a["remates"]), str(v["remates"])),
+                ("Remates à baliza", ba, bv, str(ba), str(bv)),
                 ("Defesas", a["defesas"], v["defesas"], str(a["defesas"]), str(v["defesas"])),
                 ("Posse de bola", pa, 100 - pa, f"{pa}%", f"{100 - pa}%"),
                 ("Faltas", self.faltas_azul, self.faltas_vermelho, str(self.faltas_azul),
@@ -545,7 +593,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self._efeitos_bola(tipo, forca, sx, sy)
             self._contar_evento(tipo, forca, x)
             if tipo == "tacada":
-                if forca >= 420:
+                if forca >= 420 and not getattr(self.bola, "foi_passe", False):
                     som.tocar("remate", 0.55 + 0.45 * min(1.0, forca / 650), sx)
                 elif forca >= 150:
                     som.tocar("passe", 0.75, sx)
@@ -634,6 +682,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.ecra_controlos.estilo_arcade = self.estilo_arcade
         self.ecra_controlos.repeticao = self.repeticao_golos
         self.ecra_controlos.tipo_passe = self.tipo_passe
+        self.ecra_controlos.daltonico = self.daltonico
+        self.ecra_controlos.comentarios = self.comentarios
 
         # ── Menus (cada ecrã devolve uma "ação") ──────────────────────────
         if self.estado == "menu_principal":
@@ -691,7 +741,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             for event in pygame.event.get():
                 acao = self.ecra_teste.handle_event(event)
                 self._som_acao(acao)
-                if acao in ("teste_sozinho", "teste_colega", "teste_adversario"):
+                if acao in ("teste_sozinho", "teste_colega", "teste_adversario", "teste_livre"):
                     self.iniciar_teste(acao.removeprefix("teste_"))
                 elif acao == "teste_tutorial":
                     self.iniciar_tutorial()
@@ -725,6 +775,16 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                     self._gravar_definicoes()
                 elif acao == "teclas":
                     self._gravar_definicoes()           # esquema ou tecla nova (teclado.py)
+                elif acao == "daltonico":
+                    self.daltonico = not self.daltonico         # daltonico.py
+                    cores.DALTONICO = self.daltonico
+                    self.ecra_controlos.daltonico = self.daltonico
+                    self._atualizar_equipamentos()           # as cores mudam já (também a meio do jogo)
+                    self._gravar_definicoes()
+                elif acao == "comentarios":
+                    self.comentarios = not self.comentarios     # comentador.py
+                    self.ecra_controlos.comentarios = self.comentarios
+                    self._gravar_definicoes()
                 elif acao == "tipo_passe":
                     self.tipo_passe = "clique" if self.tipo_passe == "z" else "z"
                     self.ecra_controlos.tipo_passe = self.tipo_passe
@@ -771,6 +831,12 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                 elif acao == "nova_epoca":
                     c = self.carreira
                     c.novo(c.equipa_jogador, c.dificuldade)
+                    self.abrir_campeonato()
+                elif acao == "clube_novo":
+                    # Despedido: carreira nova no clube escolhido (carreira.ofertas_de_clube)
+                    c = self.carreira
+                    clube = self.ecra_campeonato.ofertas[self.ecra_campeonato.oferta]
+                    c.novo(clube, c.dificuldade, continuar=False)
                     self.abrir_campeonato()
                 elif acao == "nova_carreira":
                     self.abrir_escolha_carreira(nova=True)
@@ -913,6 +979,10 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
 
         # ── Partida a decorrer ───────────────────────────────────────────
         for event in pygame.event.get():
+            if self._entrada_evento(event):
+                continue                             # entrada das equipas: qualquer tecla salta (entrada.py)
+            if self._intervalo_evento(event):
+                continue                             # ecrã do intervalo (intervalo.py)
             if self._rep_evento(event):
                 continue                             # repetição do golo: qualquer tecla salta
             if self._tut_evento(event):
@@ -934,7 +1004,12 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                 elif event.key == pygame.K_F3:
                     self.show_debug = not self.show_debug
                 elif self.modo_teste and event.key == pygame.K_r:
-                    self._teste_novo_remate()
+                    if self._livre_ativo():
+                        self._livre_bola_nos_pes()     # treino livre: a bola nos pés, onde estás
+                    else:
+                        self._teste_novo_remate()
+                elif self._livre_ativo() and event.key == pygame.K_t:
+                    self._livre_mudar_gr()             # treino livre: guarda-redes parado/normal/difícil
                 elif (self.modo_carreira or self.dois_jogadores) and event.key in (pygame.K_F4, pygame.K_t, pygame.K_y, pygame.K_1,
                                                           pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5,
                                                           pygame.K_6, pygame.K_7, pygame.K_8):
@@ -950,7 +1025,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                         self._pedir_bola()
                     elif self.tipo_passe == "z" or getattr(event, "comando", False):
                         # no modo "clique" o passe é feito com o rato (mas o botão A do comando passa sempre)
-                        self._acao_passe()
+                        # Manter a tecla carrega um passe forte: o passe sai ao largar (passe_forte.py)
+                        if not self._passe_premir():
+                            self._acao_passe()
                 elif event.key == pygame.K_x:
                     self._acao_remate()
                 elif event.key == pygame.K_b:
@@ -975,6 +1052,10 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                     idx = event.key - pygame.K_1
                     if 0 <= idx < len(EQUIPAS_LISTA):
                         self.mudar_equipa_casa(EQUIPAS_LISTA[idx])
+            elif event.type == pygame.KEYUP and event.key == pygame.K_z:
+                forca = self._passe_largar()           # largou a tecla do passe (passe_forte.py)
+                if forca is not None:
+                    self._acao_passe(self._passe_quem, forca if forca > PASSE_NORMAL + 1 else None)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 # Confirmar mira com clique esquerdo
                 if self._mira_ativa and event.button == 1:
@@ -1056,9 +1137,12 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         mapa = {"direita":(1,0),"esquerda":(-1,0),"cima":(0,-1),"baixo":(0,1)}
         return pygame.math.Vector2(mapa.get(jogador.direcao, (-1, 0)))
 
-    def _acao_passe(self, jogador=None):
-        """Passe do jogador controlado (no jogo online também do jogador do convidado)."""
+    def _acao_passe(self, jogador=None, forca: float = None):
+        """Passe do jogador controlado (no jogo online também do jogador do convidado).
+        forca: passe forte (manter a tecla; _passe_largar) — procura colegas mais longe."""
         eu = jogador or self.jogador_humano
+        forte = forca is not None and forca > PASSE_NORMAL + 1
+        alcance = 800 if forte else 500
         if eu.tem_bola and self.jogo_ativo:
             direcao = self._direcao_vec(eu)
             melhor_colega = None
@@ -1071,10 +1155,11 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
                 to_j = pygame.math.Vector2(j.pos_x - eu.pos_x,
                                            j.pos_y - eu.pos_y)
                 dist = to_j.length()
-                if 30 < dist < 500:
+                if 30 < dist < alcance:
                     dot = direcao.dot(to_j.normalize())
                     if dot > 0.35:
-                        score = dot * (1.0 - (dist / 1200.0))
+                        # passe forte: prefere quem está mais longe (é para isso que serve)
+                        score = dot * ((0.6 + dist / 1200.0) if forte else (1.0 - (dist / 1200.0)))
                         if score > melhor_score:
                             melhor_score = score
                             melhor_colega = j
@@ -1082,10 +1167,10 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             if melhor_colega:
                 dir_passe = pygame.math.Vector2(melhor_colega.pos_x - eu.pos_x,
                                                 melhor_colega.pos_y - eu.pos_y).normalize()
-                eu.fazer_passe(self.bola, dir_passe)
-                self.bola.marcar_recetor(melhor_colega)
+                eu.fazer_passe(self.bola, dir_passe, forca)
+                self.bola.marcar_recetor(melhor_colega, 1.2 if forte else 1.6)
             else:
-                eu.fazer_passe(self.bola, direcao)
+                eu.fazer_passe(self.bola, direcao, forca)
 
     def _acao_remate(self):
         """Ao premir X com a bola: abre o remate na primeira pessoa (apontar e escolher a força)."""
@@ -1146,12 +1231,14 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         b.libertar(pygame.math.Vector2(0, 0), dono_anterior=j)
         b.eventos.clear()                   # os sons já tocaram no ecrã do remate
         self.stats_jogo[marca]["remates"] += 1
+        self._est_remate(j)
         if res["resultado"] == "defesa":
             self.stats_jogo["vermelho" if marca == "azul" else "azul"]["defesas"] += 1
         if self.modo_teste:
             self.teste["remates"] += 1
             chave = {"golo": "golos", "defesa": "defesas", "bloqueado": "defesas"}.get(r, "fora")
             self.teste[chave] += 1
+            self.teste["ultimo_kmh"] = self._livre_kmh(v)
             self._teste_espera = 1.6
         self._cq_golo_pov = r == "golo"     # para a conquista «stickada certeira»
         if r != "golo":
@@ -1201,6 +1288,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         "sozinho": "MODO TESTE  •  aproxima-te e carrega em {remate}",
         "colega": "COM UM COLEGA  •  passa e remata",
         "adversario": "CONTRA UM ADVERSÁRIO  •  não percas a bola",
+        "livre": "TREINO LIVRE  •  R bola nos pés  •  T guarda-redes",
     }
 
     def iniciar_teste(self, variante: str = "sozinho"):
@@ -1243,6 +1331,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.tempo_restante = 1e9
         self.teste = {"remates": 0, "golos": 0, "defesas": 0, "fora": 0, "perdidas": 0}
         self._teste_novo_remate()
+        if self.teste_variante == "livre":
+            self._livre_iniciar()              # treino livre (treino_livre.py)
         self._msg_texto = teclado.formatar(self._MSG_TESTE[self.teste_variante])
         self._msg_timer = 2.5
         self._msg_equipa = "azul"
@@ -1292,6 +1382,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         """Depois de cada remate (ou se a bola ficar perdida), o jogador volta a ter a bola."""
         if self._tut_ativo():
             self._tut_update(dt)               # tutorial: verifica a missão (tutorial.py)
+            return
+        if self._livre_ativo():
+            self._livre_update(dt)             # treino livre: a bola fica onde ficou (treino_livre.py)
             return
         if self._reposicao_pendente is not None:
             return
@@ -1441,6 +1534,16 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         if not self.jogo_ativo:
             return
 
+        if getattr(self, "_entrada_pendente", False):
+            self._entrada_pendente = False
+            self._pavilhao_aplicar()               # bancada cheia nos jogos grandes
+            self._entrada_iniciar()                # entrada das equipas (entrada.py)
+        if self._entrada_ativa():
+            self._entrada_update(dt)               # os jogadores a entrar: o jogo ainda não começou
+            return
+        if self._intervalo_ativo():
+            self._intervalo_update(dt)             # ecrã do intervalo: o jogo está parado (intervalo.py)
+            return
         if self._repeticao is not None:
             self._rep_atualizar(dt)                # repetição do golo (o jogo está parado)
             return
@@ -1490,6 +1593,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self.tempo_restante -= dt
             self._atualizar_suspensos(dt)       # jogadores fora por cartão
             self._subs_update(dt)               # banco a descansar e trocas do computador
+            self._passe_update(dt)              # carga do passe forte (passe_forte.py)
+            self._com_update(dt)                # comentários por texto (comentador.py)
             self._taticas_update(dt)            # o treinador do computador muda de tática
         if self.tempo_restante <= 0:
             self._fim_de_parte()
@@ -1601,6 +1706,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
 
         self._efeitos_posse()
         self._contar_posse(dt)
+        self._est_seguir(dt)                   # passes e recuperações de cada jogador (estatisticas.py)
         if self.modo_jogador:
             self._seguir_jogador_cj(dt)
 
@@ -1700,6 +1806,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
 
         # Reiniciar marcador e cronómetro
         self.golos_azul     = 0
+        self.golos_recarga  = 0                # golos na recarga (goalkeeper.py)
         self.golos_vermelho = 0
         self.marcadores     = []        # golos deste jogo: {"equipa", "nome", "minuto"}
         self.parte          = 1
@@ -1712,10 +1819,16 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._reposicao_pendente = None
         self._dono_anterior = None
         self._saida_pendente = True             # começa com a bola de saída (o apito é quando se joga a bola)
+        self._entrada_pendente = True           # entrada das equipas no 1.º frame (entrada.py)
+        self._entrada = None
         if self.online:
             som.tocar("apito_curto")            # online o jogo começa logo
         som.comecar_canticos(casa_id, fora_id)  # a bancada vai cantando os cânticos dos dois clubes
         self.stats_jogo = self._stats_a_zero()
+        self._est_reiniciar()                  # estatísticas de cada jogador (estatisticas.py)
+        self._passe_reiniciar()                # passe forte (passe_forte.py)
+        self._com_reiniciar()                  # comentários por texto (comentador.py)
+        self._intervalo = None                 # ecrã do intervalo (intervalo.py)
 
         info_c = obter_info_equipa(casa_id)
         info_f = obter_info_equipa(fora_id)
@@ -1734,7 +1847,8 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         if hasattr(self, "gr_vermelho"):
             self.gr_vermelho.definir_dificuldade(nivel)
 
-        nomes = {"facil": "FÁCIL", "normal": "NORMAL", "dificil": "DIFÍCIL"}
+        nomes = {"facil": "FÁCIL", "normal": "NORMAL", "dificil": "DIFÍCIL",
+                 "auto": f"AUTO ({dificuldade_auto.percentagem()} %)"}
         self._msg_texto = f"Dificuldade da IA: {nomes.get(nivel, nivel.upper())}"
         self._msg_timer = 2.0
 
@@ -2260,6 +2374,10 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         # Marcador: o último jogador da equipa que marcou a tocar na bola
         marcador = self.bola.ultimo_por_equipa.get(equipa)
         nome = marcador.nome if marcador is not None else None
+        self._est_golo(equipa, marcador)       # golo do jogador e no mapa dos remates (estatisticas.py)
+        recarga = getattr(self.bola, "recarga_timer", 0) > 0      # golo na recarga (goalkeeper.py)
+        self.bola.recarga_timer = 0
+        self.golos_recarga = getattr(self, "golos_recarga", 0) + (1 if recarga else 0)
         if self.modo_jogador:
             self._cj_golo(equipa, marcador)
         self._cq_golo(equipa, marcador)        # conquistas (primeiro golo, hat-trick, roleta, stickada...)
@@ -2274,6 +2392,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self._msg_texto = f"GOLO!  {info_fora['nome'].upper()}"
         if nome:
             self._msg_texto += f"  •  {nome}"
+        if recarga:
+            self._msg_texto += "  •  NA RECARGA"
+        self._com_dizer("golo_recarga" if recarga else "golo", marcador, equipa, forcar=True)
         self._msg_timer = 2.5
         self._msg_equipa = equipa
         som.tocar("golo")
@@ -2388,6 +2509,7 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             som.tocar("apito_longo")
             self._subs_intervalo()             # todos descansam e cada equipa troca os mais cansados
             self._repor_posicoes(saida="vermelho")
+            self._intervalo_abrir()            # ecrã do intervalo com o resumo (intervalo.py)
         elif not self._desempate_fim_de_parte():   # jogo a eliminar empatado: prolongamento / penáltis
             self._terminar_jogo()
 
@@ -2398,6 +2520,12 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self.fim_jogo   = True
         som.tocar("apito_final")
         self._cq_fim_jogo()                    # conquistas do fim do jogo (vitória, goleada, ...)
+        self._auto_mudanca = None
+        if (self.dificuldade == "auto" and not self.modo_carreira and not self.modo_jogador and not self.online
+                and not self.dois_jogadores and not self.modo_teste):
+            # Dificuldade AUTO: o nível muda conforme o resultado (dificuldade_auto.py)
+            self._auto_mudanca = dificuldade_auto.registar_jogo(self.golos_azul - self.golos_vermelho)
+            self._gravar_definicoes()
         self.ecra_fim   = EcraFimJogo(self.screen, modo_carreira=self.modo_carreira,
                                       jornada=self._jornada_carreira,
                                       jogador=self._resumo_jogo_cj() if self.modo_jogador else None,
@@ -2445,6 +2573,9 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
             self.remate_pov.draw()
         else:
             self._draw_cena()
+            self._intervalo_desenhar()             # ecrã do intervalo, por cima de tudo (intervalo.py)
+            self._entrada_desenhar(self.screen)    # faixa da entrada das equipas (entrada.py)
+            self._emotes_desenhar(self.screen)     # balões dos emotes no online (emotes.py)
             self._online_desenhar_espera(self.screen)   # «a ligação caiu» / «à espera do adversário»
             if self.pausado:
                 self.menu_pausa.draw(self)
@@ -2590,7 +2721,12 @@ class Game(OnlineMixin, FaltasMixin, FintasMixin, DoisJogadoresMixin, RepeticaoM
         self._draw_mira()
         self.hud.draw_top_bar(self.screen, self)
         self._desenhar_suspensos(self.screen)
+        self._daltonico_desenhar(self.screen)        # símbolos nos pés (daltonico.py)
         self._desenhar_energia(self.screen)
+        if self.online != "convidado":
+            self._desenhar_carga_passe(self.screen)   # barrinha do passe forte (passe_forte.py)
+        self._livre_desenhar(self.screen)            # contador do treino livre (treino_livre.py)
+        self._com_desenhar(self.screen)              # faixa do comentador (comentador.py)
         self._desenhar_desempate(self.screen)
         self._desenhar_fintas(self.screen)
         self._desenhar_dois(self.screen)

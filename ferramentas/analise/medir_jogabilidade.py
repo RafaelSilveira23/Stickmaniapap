@@ -8,6 +8,7 @@ Uso (a partir da pasta do projeto):
 import os, sys, math, random
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
+os.environ["STICKMANIA_SEM_ENTRADA"] = "1"          # sem a entrada das equipas (entrada.py)
 PASTA = os.path.abspath(sys.argv[1])
 MIN = float(sys.argv[2]) if len(sys.argv) > 2 else 3
 SEEDS = int(sys.argv[3]) if len(sys.argv) > 3 else 3
@@ -26,14 +27,19 @@ def _rem(self, b, d):
     _r(self, b, d)
 PL.Player.fazer_remate = _rem
 _p = PL.Player.fazer_passe
-def _pas(self, b, d):
-    if self.tem_bola: soma("passes", 1)
-    _p(self, b, d)
+SEM_FORTE = os.environ.get("SEM_PASSE_FORTE") == "1"     # para comparar com o jogo sem passe forte
+def _pas(self, b, d, forca=None):
+    if self.tem_bola:
+        soma("passes", 1)
+        if forca: soma("passes_fortes", 1)
+    _p(self, b, d, None if SEM_FORTE else forca)
 PL.Player.fazer_passe = _pas
 _bq = GK.Goalkeeper.bloquear_bola
 def _blq(self, b, *a):
+    t0 = getattr(b, "recarga_timer", 0)
     r = _bq(self, b, *a)
     if r: soma("defesas_gr", 1)
+    if r and t0 <= 0 and getattr(b, "recarga_timer", 0) > 0: soma("ressaltos_curtos", 1)
     return r
 GK.Goalkeeper.bloquear_bola = _blq
 
@@ -115,10 +121,11 @@ for seed in range(SEEDS):
         else:
             t_livre = 0
     soma("golos", g.golos_azul + g.golos_vermelho)
+    soma("golos_recarga", getattr(g, "golos_recarga", 0))
     soma("faltas", g.faltas_azul + g.faltas_vermelho)
 
 print(f"{SEEDS} jogos x {MIN} min (IA vs IA):")
-for k in ("remates", "defesas_gr", "passes", "golos", "faltas", "trocas_posse", "pingue_pongue", "tremer", "sobrepostos", "fora_rinque",
+for k in ("remates", "defesas_gr", "ressaltos_curtos", "passes", "golos", "golos_recarga", "faltas", "trocas_posse", "pingue_pongue", "tremer", "sobrepostos", "fora_rinque",
           "preso_baliza_s", "bola_abandonada_s"):
     v = tot.get(k, 0)
     print(f"  {k:20s} {v/SEEDS:10.1f} por jogo")

@@ -89,6 +89,28 @@ def compor_gr(img, angulo: float, bob: int) -> pygame.Surface:
     return tela
 
 
+# Recarga (ressalto curto para a frente da baliza depois de uma defesa)
+RECARGA_VEL_MIN = 300            # só em remates a sério (px/s)
+RECARGA_P_MIN, RECARGA_P_MAX = 0.30, 0.55   # probabilidade, de um remate médio a um muito forte
+RECARGA_DIST = (150, 230)        # a bola fica solta a esta distância da baliza (px; uns 5 a 8 m)
+RECARGA_K = 1.25                 # velocidade = distância x isto (com o atrito do ringue pára perto do alvo)
+RECARGA_JANELA_S = 2.5           # um golo até este tempo depois do ressalto é «de recarga»
+
+# Números do guarda-redes por nível de dificuldade:
+# speed: velocidade máxima | reacao: atraso (s) | raio_defesa: alcance do corpo e do stick (px)
+# antecipacao: que parte da trajetória do remate o GR consegue prever (0 a 1) | alerta_dist: a que
+# distância começa a preparar-se | saida: quanto sai da linha (px) | p_estirada: probabilidade de se
+# atirar quando é preciso
+GR_NIVEIS = {
+    "facil": {"speed": 170, "reacao": 0.22, "raio_defesa": 13, "antecipacao": 0.52, "alerta_dist": 175,
+              "saida": 10, "p_estirada": 0.4},
+    "normal": {"speed": 230, "reacao": 0.16, "raio_defesa": 15, "antecipacao": 0.56, "alerta_dist": 220,
+               "saida": 18, "p_estirada": 0.6},
+    "dificil": {"speed": 260, "reacao": 0.13, "raio_defesa": 15, "antecipacao": 0.64, "alerta_dist": 280,
+                "saida": 24, "p_estirada": 0.8},
+}
+
+
 class Goalkeeper(pygame.sprite.Sprite):
     """
     Guarda-redes.
@@ -156,19 +178,14 @@ class Goalkeeper(pygame.sprite.Sprite):
 
     def definir_dificuldade(self, nivel: str):
         self.dificuldade = nivel
-        # speed: velocidade máxima | reacao: atraso (s) | raio: alcance do corpo e do stick (px)
-        # antecipacao: que parte da trajetória do remate o GR consegue prever (0 a 1)
-        if nivel == "facil":
-            self.speed, self.reacao, self.raio_defesa, self.antecipacao = 170, 0.22, 13, 0.52
-            self.alerta_dist = 175
-        elif nivel == "dificil":
-            self.speed, self.reacao, self.raio_defesa, self.antecipacao = 260, 0.13, 15, 0.64
-            self.alerta_dist = 280
+        if nivel == "auto":
+            import dificuldade_auto                  # mistura dos níveis (dificuldade_auto.py)
+            p = dificuldade_auto.parametros_gr()
         else:
-            self.speed, self.reacao, self.raio_defesa, self.antecipacao = 230, 0.16, 15, 0.56
-            self.alerta_dist = 220
-        # saida: quanto sai da linha (px) | p_estirada: probabilidade de se atirar quando é preciso
-        self.saida, self.p_estirada = {"facil": (10, 0.4), "dificil": (24, 0.8)}.get(nivel, (18, 0.6))
+            p = GR_NIVEIS.get(nivel, GR_NIVEIS["normal"])
+        self.speed, self.reacao, self.antecipacao = p["speed"], p["reacao"], p["antecipacao"]
+        self.raio_defesa, self.alerta_dist = round(p["raio_defesa"]), p["alerta_dist"]
+        self.saida, self.p_estirada = p["saida"], p["p_estirada"]
 
     # ================================================================== #
     # Update principal (chamado pelo game.py)                             #
@@ -425,6 +442,7 @@ class Goalkeeper(pygame.sprite.Sprite):
         dot = bola.vel.x * nx + bola.vel.y * ny
         if dot >= 0:
             return False                           # a bola já se está a afastar do GR
+        v_antes = bola.vel.length()
         bola.vel.x -= 2 * dot * nx
         bola.vel.y -= 2 * dot * ny
         bola.vel *= 0.8
@@ -438,6 +456,19 @@ class Goalkeeper(pygame.sprite.Sprite):
             bola.vel.x = frente * max(60.0, abs(bola.vel.x) * 0.6)
         if (bola.pos_x - self.pos_x) * frente < 6:
             bola.pos_x = self.pos_x + frente * 6
+        # Recarga: numa parte das defesas (mais nos remates fortes) a bola não foge para longe, fica
+        # solta à frente da baliza, como no hóquei a sério; quem chegar primeiro pode rematar outra vez
+        if v_antes >= RECARGA_VEL_MIN:
+            p = RECARGA_P_MIN + (RECARGA_P_MAX - RECARGA_P_MIN) * min(1.0, (v_antes - RECARGA_VEL_MIN) / 260)
+            if random.random() < p:
+                # Para um ponto à frente da baliza, perto do meio (longe das tabelas e dos postes),
+                # com a velocidade certa para a bola parar mais ou menos lá
+                alvo_x = self.pos_x + frente * random.uniform(*RECARGA_DIST)
+                alvo_y = self.pos_y + random.uniform(-70, 70)
+                v = pygame.math.Vector2(alvo_x - bola.pos_x, alvo_y - bola.pos_y)
+                if v.length_squared() > 1:
+                    bola.vel.update(v.normalize() * v.length() * RECARGA_K)
+                    bola.recarga_timer = RECARGA_JANELA_S
         self._defender_timer = 0.5
         return True
 

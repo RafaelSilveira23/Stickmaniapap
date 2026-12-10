@@ -37,6 +37,9 @@ def _pasta_ui():
     return os.path.join(PASTA_SPRITES, "extras_ui")
 
 
+LOTACAO_NORMAL = 0.86            # lugares ocupados num jogo normal
+LOTACAO_GRANDE = 0.98            # jogo grande (Taça Europeia, últimas jornadas): cheio e com bandeiras
+
 class Rink:
     def __init__(self, equipa_casa: str = "fc_porto"):
         self.equipa_casa = equipa_casa
@@ -103,6 +106,8 @@ class Rink:
         self.zona_gr_esq = pygame.Rect(self.linha_golo_esq_x - 12, self.baliza_topo_y, 24, self.baliza_boca_h)
         self.zona_gr_dir = pygame.Rect(self.linha_golo_dir_x - 12, self.baliza_topo_y, 24, self.baliza_boca_h)
 
+        # Lugares ocupados na bancada (0 a 1). Num jogo grande fica cheia e com bandeiras (definir_lotacao)
+        self.lotacao = LOTACAO_NORMAL
         self._surf = self._construir()
 
     def _gerar_piso_madeira(self, w: int, h: int, Q: int = 1) -> pygame.Surface:
@@ -398,7 +403,7 @@ class Rink:
                 cad = pygame.Rect(0, 0, round(alt * 0.56), round(alt * 0.42))
                 cad.midbottom = (round(x), round(y + alt * 0.66))
                 pygame.draw.rect(surf, cor_cadeira, cad, border_radius=max(1, alt // 8))
-                if rnd.random() < 0.86:                  # alguns lugares vazios
+                if rnd.random() < self.lotacao:           # alguns lugares vazios (menos num jogo grande)
                     sorteio = rnd.random()
                     cor = c1 if sorteio < 0.5 else (c2 if sorteio < 0.7 else rnd.choice(outras))
                     corpo = pygame.Rect(0, 0, round(alt * 0.46), round(alt * 0.4))
@@ -408,6 +413,13 @@ class Rink:
                     r_cab = alt * 0.15
                     cab = (corpo.centerx, round(corpo.top - r_cab * 0.75))
                     pygame.draw.circle(surf, rnd.choice(peles), cab, max(2, round(r_cab)))
+                    if self.lotacao >= LOTACAO_GRANDE and rnd.random() < 0.05:
+                        # Jogo grande: bandeiras com as cores da equipa da casa
+                        mastro = (cab[0] + round(r_cab), cab[1] - round(alt * 0.9))
+                        pygame.draw.line(surf, (200, 200, 205), (cab[0] + round(r_cab), cab[1]), mastro, 1)
+                        bandeira = pygame.Rect(mastro[0], mastro[1], round(alt * 0.7), round(alt * 0.42))
+                        pygame.draw.rect(surf, c1, bandeira)
+                        pygame.draw.rect(surf, c2, bandeira.inflate(0, -round(alt * 0.28)))
                     pygame.draw.circle(surf, rnd.choice(cabelos), (cab[0], cab[1] - round(r_cab * 0.35)),
                                        max(2, round(r_cab)), draw_top_left=True, draw_top_right=True)
                 x += passo
@@ -511,6 +523,12 @@ class Rink:
         """Cor das linhas = cor principal da equipa da casa, ajustada para se ver no piso."""
         info = obter_info_equipa(self.equipa_casa)
         return cor_linhas_campo(info.get("cor_primaria", COR_LINHA))
+
+    def definir_lotacao(self, lotacao: float):
+        """Lugares ocupados (0 a 1); refaz o pavilhão só se mudar (game._pavilhao_aplicar)."""
+        if abs(lotacao - self.lotacao) > 1e-6:
+            self.lotacao = lotacao
+            self._surf = self._construir()
 
     def definir_equipa_casa(self, equipa_id: str):
         """Atualiza a equipa da casa e recria o campo (emblema, linhas e publicidade)."""

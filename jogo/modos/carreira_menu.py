@@ -288,8 +288,17 @@ class EcraCampeonato:
         self._marcadores = list(camp.melhores_marcadores(6))
         self._europa = list(camp.jogos_europa())
         self._resumo = camp.resumo_epoca() if camp.terminado else None
+        # Prémios: no fim da época são gravados (carreira.guardar_premios); antes, quem vai à frente
+        premios = camp.guardar_premios() if camp.terminado else camp.calcular_premios()
+        self._premios = [dict(zip(("tipo", "ordem", "nome", "equipa_id", "valor"), p)) if isinstance(p, tuple)
+                         else dict(p) for p in premios]
+        self._historia = list(camp.historia(3))
+        # Objetivo da época e confiança da direção (carreira.direcao); despedido = escolher clube novo
+        self._direcao = camp.direcao()
+        self.ofertas = camp.ofertas_de_clube(3) if self._direcao["despedido"] else []
+        self.oferta = 0
         if camp.terminado:
-            self.aba = "marcadores"        # no fim da época mostra logo quem foi o melhor marcador
+            self.aba = "premios"           # no fim da época mostra logo os prémios
         self._criar_botoes()
         if self.camp.terminado and (self.camp.posicao_do_jogador() == 1 or
                                     self._resumo["europa"] == self.camp.equipa_jogador):
@@ -301,7 +310,12 @@ class EcraCampeonato:
 
     def _criar_botoes(self):
         camp = self.camp
-        if camp.terminado:
+        if getattr(self, "ofertas", None):
+            self.btn_principal = BotaoMenu((760, 312, 472, 64), "ACEITAR O CONVITE",
+                                           "Começa uma carreira nova no clube escolhido", "clube_novo",
+                                           (230, 120, 40), "jogar")
+            self.btn_simular = None
+        elif camp.terminado:
             self.btn_principal = BotaoMenu((760, 312, 472, 64), "NOVA ÉPOCA",
                                            "Mesmo clube, calendário novo", "nova_epoca", (40, 190, 100), "jogar")
             self.btn_simular = None
@@ -315,14 +329,14 @@ class EcraCampeonato:
                                          (255, 175, 40), "avancar", seta=False)
         self.btn_nova = BotaoMenu((40, 640, 270, 50), "NOVA CARREIRA", "", "nova_carreira",
                                   (255, 120, 60), "recomecar", seta=False, tamanho=18)
-        self.btn_epoca = None if camp.terminado else BotaoMenu(
+        self.btn_epoca = None if (camp.terminado or getattr(self, "ofertas", None)) else BotaoMenu(
             (330, 640, 270, 50), "SIMULAR ÉPOCA", "", "simular_epoca", (255, 175, 40), "avancar",
             seta=False, tamanho=18)
         self.btn_menu = BotaoMenu((WIDTH - 310, 640, 270, 50), "MENU PRINCIPAL", "", "menu",
                                   (150, 110, 255), "casa", seta=False, tamanho=18)
         # Separadores do painel de baixo e da tabela
-        self.abas = ["resultados", "calendario", "marcadores", "europa"]
-        self.rects_abas = [pygame.Rect(774 + i * 114, 398, 108, 26) for i in range(4)]
+        self.abas = ["resultados", "calendario", "marcadores", "europa", "premios"]
+        self.rects_abas = [pygame.Rect(774 + i * 92, 398, 88, 26) for i in range(5)]
         self.rects_ligas = [pygame.Rect(500 + i * 116, 110, 110, 24) for i in range(2)]
         self.foco = 0                       # 0 = jogar / nova época, 1 = simular (setas ← →)
 
@@ -349,6 +363,15 @@ class EcraCampeonato:
         return bool(self.aviso) and not self._aviso_fechado and self.t < 3.5
 
     def handle_event(self, event) -> str | None:
+        if getattr(self, "ofertas", None) and event.type == pygame.KEYDOWN and event.key in (
+                pygame.K_1, pygame.K_2, pygame.K_3):
+            self.oferta = min(len(self.ofertas) - 1, event.key - pygame.K_1)
+            return "mover"
+        if getattr(self, "ofertas", None) and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for i, r in enumerate(self._rects_ofertas()):
+                if r.collidepoint(event.pos):
+                    self.oferta = i
+                    return "mover"
         if event.type == pygame.QUIT:
             return "sair"
         # Enquanto o cartão do resultado está à vista, uma tecla ou um clique só o fecha
@@ -434,7 +457,9 @@ class EcraCampeonato:
 
         self._cabecalho()
         self._tabela(pygame.Rect(40, 100, 700, 520))
-        if camp.terminado:
+        if self.ofertas:
+            self._painel_despedido()               # objetivos da direção: despedido (carreira.direcao)
+        elif camp.terminado:
             self._cartao_campeao(pygame.Rect(760, 100, 480, 200))
         else:
             self._cartao_proximo(pygame.Rect(760, 100, 480, 200))
@@ -443,7 +468,7 @@ class EcraCampeonato:
         for b in self._botoes:
             b.draw(s)
         dica = "ENTER  nova época" if camp.terminado else "ENTER  jogar     S  simular     ← →  escolher"
-        texto(s, dica + "     1 / 2  divisão     TAB  resultados / calendário / marcadores / Europa     ESC  menu",
+        texto(s, dica + "     1 / 2  divisão     TAB  resultados / calendário / marcadores / Europa / prémios     ESC  menu",
               12, (120, 145, 195),
               (WIDTH // 2, 704), negrito=False)
 
@@ -463,8 +488,17 @@ class EcraCampeonato:
         texto(s, f"{NOMES_COMPETICAO[self.liga].upper()}  •  {camp.info['nome'].upper()}", 24, COR_TEXTO,
               (112, 36), ancora="midleft", sombra=True)
         dif = DIFICULDADES[camp.dificuldade]["nome"]
-        texto(s, f"{info_eu['nome']}   •   Época {camp.info['epoca']}   •   Dificuldade {dif}", 14,
-              COR_TEXTO_SUAVE, (112, 66), ancora="midleft", negrito=False)
+        d = self._direcao
+        r_txt = texto(s, f"{info_eu['nome']}   •   Época {camp.info['epoca']}   •   Dificuldade {dif}   •   "
+                         f"Objetivo: {d['texto']}", 14, COR_TEXTO_SUAVE, (112, 66), ancora="midleft", negrito=False)
+        # Confiança da direção: barra pequena à direita do texto
+        barra = pygame.Rect(r_txt.right + 16, 61, 90, 10)
+        pygame.draw.rect(s, (24, 32, 58), barra, border_radius=5)
+        c = d["confianca"]
+        cor_c = (70, 200, 110) if c >= 50 else ((240, 190, 60) if c >= 25 else (235, 80, 70))
+        pygame.draw.rect(s, cor_c, (barra.left, barra.top, max(4, round(barra.width * c / 100)), barra.height),
+                         border_radius=5)
+        texto(s, f"direção {c}%", 11, cor_c, (barra.right + 8, barra.centery), ancora="midleft", negrito=False)
 
         # Progresso da época: um segmento por jornada
         total = camp.total_jornadas
@@ -637,10 +671,35 @@ class EcraCampeonato:
             msg2 += ("   •   " if msg2 else "") + f"Taça Europeia: {obter_info_equipa(r['europa'])['nome']}"
         texto(s, msg2, 13, cor2, (caixa.centerx, caixa.top + 176))
 
+    def _rects_ofertas(self):
+        return [pygame.Rect(776, 150 + i * 46, 440, 40) for i in range(len(self.ofertas))]
+
+    def _painel_despedido(self):
+        """Foste despedido: a direção perdeu a confiança. Escolhe um dos clubes que te querem."""
+        s = self.screen
+        caixa = pygame.Rect(760, 96, 472, 204)
+        pygame.draw.rect(s, (40, 12, 16), caixa, border_radius=16)
+        pygame.draw.rect(s, (235, 80, 70), caixa, 2, border_radius=16)
+        texto(s, "FOSTE DESPEDIDO", 20, (255, 120, 110), (caixa.centerx, caixa.top + 22), sombra=True)
+        texto(s, f"A direção perdeu a confiança  •  objetivo: {self._direcao['texto'].lower()}", 12,
+              (230, 200, 200), (caixa.centerx, caixa.top + 42), negrito=False)
+        for i, (eq, r) in enumerate(zip(self.ofertas, self._rects_ofertas())):
+            escolhido = i == self.oferta
+            pygame.draw.rect(s, (90, 50, 20) if escolhido else (30, 22, 30), r, border_radius=10)
+            pygame.draw.rect(s, (255, 170, 80) if escolhido else (90, 70, 80), r, 2 if escolhido else 1,
+                             border_radius=10)
+            logo = carregar_logo_equipa(eq, (28, 28))
+            if logo:
+                s.blit(logo, logo.get_rect(center=(r.left + 26, r.centery)))
+            texto(s, f"{i + 1}.  {obter_info_equipa(eq)['nome']}", 15, COR_TEXTO, (r.left + 50, r.centery),
+                  ancora="midleft")
+            texto(s, "quer-te como treinador", 11, COR_TEXTO_SUAVE, (r.right - 12, r.centery), ancora="midright",
+                  negrito=False)
+
     def _painel_jogos(self, caixa):
         s = self.screen
         _vidro(s, caixa, 14, 225)
-        _abas(s, self.rects_abas, ["RESULTADOS", "CALENDÁRIO", "MARCADORES", "EUROPA"], self.abas.index(self.aba),
+        _abas(s, self.rects_abas, ["RESULTADOS", "CALENDÁRIO", "MARCADORES", "EUROPA", "PRÉMIOS"], self.abas.index(self.aba),
               pygame.mouse.get_pos(), 11)
         y0 = caixa.top + 62
         eu = self.camp.equipa_jogador
@@ -663,6 +722,9 @@ class EcraCampeonato:
             self._lista_marcadores(caixa, y0, eu)
         elif self.aba == "europa":
             self._quadro_europa(caixa, eu)
+        elif self.aba == "premios":
+            subtitulo("PRÉMIOS DA ÉPOCA" if self.camp.terminado else "A CORRIDA AOS PRÉMIOS")
+            self._lista_premios(caixa, y0, eu)
         else:
             subtitulo("OS TEUS JOGOS")
             jogos = list(self.camp.jogos_do_jogador())
@@ -712,6 +774,48 @@ class EcraCampeonato:
             if p["jogada"]:
                 txt = f"{g}" + (f" ({pen})" if pen is not None else "")
                 texto(s, txt, 12, cor, (r.right - 8, y), ancora="midright")
+
+    def _lista_premios(self, caixa, y0, eu):
+        """Melhor marcador, melhor guarda-redes, jogador do ano, equipa do ano e as épocas anteriores."""
+        s = self.screen
+        if not self._premios:
+            texto(s, "Os prémios são entregues no fim da época.", 14, COR_TEXTO_SUAVE,
+                  (caixa.centerx, caixa.centery + 16), negrito=False)
+            return
+        nomes = {"marcador": "MELHOR MARCADOR", "guarda_redes": "MELHOR GUARDA-REDES",
+                 "jogador_ano": "JOGADOR DO ANO"}
+        k = 0
+        ordem = {"marcador": 0, "jogador_ano": 1, "guarda_redes": 2}
+        for p in sorted((p for p in self._premios if p["tipo"] in nomes), key=lambda p: ordem[p["tipo"]]):
+            r = pygame.Rect(caixa.left + 14, y0 + k * 25, caixa.width - 28, 23)
+            if p["equipa_id"] == eu:
+                pygame.draw.rect(s, COR_LINHA_JOGADOR, r, border_radius=6)
+            texto(s, nomes[p["tipo"]], 10, COR_DESTAQUE, (r.left + 8, r.centery), ancora="midleft")
+            logo = carregar_logo_equipa(p["equipa_id"], (18, 18))
+            if logo:
+                s.blit(logo, logo.get_rect(center=(r.left + 150, r.centery)))
+            texto(s, p["nome"], 13, COR_TEXTO, (r.left + 166, r.centery), ancora="midleft")
+            texto(s, p["valor"], 11, COR_TEXTO_SUAVE, (r.right - 8, r.centery), ancora="midright", negrito=False)
+            k += 1
+        equipa = [p for p in self._premios if p["tipo"] == "equipa_ano"]
+        if equipa:
+            y = y0 + k * 25 + 4
+            texto(s, "EQUIPA DO ANO", 10, COR_DESTAQUE, (caixa.left + 22, y + 8), ancora="midleft")
+            nomes_eq = [f"{p['nome']} ({obter_info_equipa(p['equipa_id'])['sigla']})" for p in equipa]
+            texto(s, "  •  ".join(nomes_eq[:3]), 11, COR_TEXTO, (caixa.left + 22, y + 26), ancora="midleft",
+                  negrito=False)
+            texto(s, "  •  ".join(nomes_eq[3:]), 11, COR_TEXTO, (caixa.left + 22, y + 42), ancora="midleft",
+                  negrito=False)
+            k += 3
+        if self._historia:
+            y = y0 + k * 25 + 4
+            texto(s, "HISTÓRIA", 10, COR_DESTAQUE, (caixa.left + 22, y + 8), ancora="midleft")
+            for i, (epoca, campeao, marc) in enumerate(self._historia[:2]):
+                linha = f"Época {epoca}: campeão {obter_info_equipa(campeao)['sigla'] if campeao else '?'}"
+                if marc:
+                    linha += f"  •  melhor marcador {marc['nome']} ({marc['valor']})"
+                texto(s, linha, 11, COR_TEXTO_SUAVE, (caixa.left + 22, y + 26 + i * 16), ancora="midleft",
+                      negrito=False)
 
     def _lista_marcadores(self, caixa, y0, eu):
         """Os 7 melhores marcadores do campeonato (os da equipa do jogador a azul)."""

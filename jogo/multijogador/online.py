@@ -49,6 +49,8 @@ from collections import deque
 
 import pygame
 
+from passe_forte import PASSE_NORMAL
+
 from settings import *
 from ai import AgentIA
 from ball import REMATE_FORCA, SPIN_RATE
@@ -59,6 +61,8 @@ from rede import Servidor, VERSAO
 from remate_pov import MEIA_BOCA, RematePOV, decisao_para_rede, decisao_da_rede
 from sons import som
 import comando
+from revanche import RevancheMixin
+from emotes import EmotesMixin
 
 ESTADOS_POR_SEGUNDO = 30
 SEM_SERVIDOR_S = 5.0            # sem nada do servidor durante este tempo: a nossa ligação caiu
@@ -68,7 +72,7 @@ ESPERAR_ADVERSARIO_S = 55.0     # (o servidor desiste aos 45 s e avisa; isto é 
 DIFICULDADE_ONLINE = "normal"   # colegas e guarda-redes das duas equipas jogam ao mesmo nível
 
 
-class OnlineMixin:
+class OnlineMixin(RevancheMixin, EmotesMixin):
 
     def _online_iniciar(self, definicoes: dict):
         self.online = None               # None, "anfitriao" ou "convidado"
@@ -241,6 +245,8 @@ class OnlineMixin:
     # ================================================================== #
 
     def _online_tick(self, dt: float):
+        self._rev_tick(dt)                         # o pedido de revanche do outro caduca (revanche.py)
+        self._emotes_update(dt)                    # balões dos emotes (emotes.py)
         if self.ligacao is None:
             if self._servidor is not None and self.estado == "online":
                 self._online_esperar_adversario()
@@ -332,6 +338,12 @@ class OnlineMixin:
                 if self.online == "anfitriao":
                     self._online_talvez_comecar()
             return
+        if t == "revanche":
+            self._rev_receber()                    # o adversário quer a revanche (revanche.py)
+            return
+        if t == "emote":
+            self._emote_receber(msg)               # «Boa!», «GG»... (emotes.py)
+            return
         if t == "ola":
             if msg.get("versao") != VERSAO:
                 self._online_terminar("O outro jogador tem outra versão do jogo. Atualizem os dois.")
@@ -347,7 +359,9 @@ class OnlineMixin:
             elif t == "acao" and msg.get("a") == "pov":
                 self._online_abrir_pov("convidado")       # o convidado quer rematar (stickada)
             elif t == "acao" and msg.get("a") in ("passe", "trocar", "finta", "roleta"):
-                self._acoes_remotas.append((msg["a"], None, None))
+                f = msg.get("f")
+                f = max(300.0, min(700.0, float(f))) if isinstance(f, (int, float)) else None
+                self._acoes_remotas.append((msg["a"], None, f))
             elif t == "pov" and self._pov_espectador():
                 self.remate_pov.definir_mira(msg["u"], msg["h"], msg["f"], msg["c"], msg.get("p"))
             elif t == "pov_remate" and self._pov_espectador():
@@ -357,6 +371,7 @@ class OnlineMixin:
         else:
             if t == "inicio":
                 self.iniciar_partida(msg["casa"], msg["fora"])
+                self._rev_reiniciar()
                 self._online_preparar_convidado()
             elif t == "sala":
                 # O anfitrião abriu o ecrã das equipas: o convidado escolhe a dele
@@ -565,6 +580,7 @@ class OnlineMixin:
 
     def _online_comecar(self, casa_id: str, fora_id: str):
         self.iniciar_partida(casa_id, fora_id)
+        self._rev_reiniciar()
         self.modo_carreira = False
         # As duas equipas iguais: colegas e guarda-redes no mesmo nível
         for a in self.agentes_vermelhos:
@@ -595,7 +611,7 @@ class OnlineMixin:
         j.aplicar_controlo(dx, dy, sprint)
         for a, _d, _f in self._acoes_remotas:
             if a == "passe":
-                self._acao_passe(self.jogador_remoto)
+                self._acao_passe(self.jogador_remoto, _f)        # _f = força do passe forte (ou None)
             elif a == "trocar":
                 self._trocar_remoto_proximo()
             elif a == "finta":
@@ -1045,13 +1061,16 @@ class OnlineMixin:
         if self.ligacao is not None:
             self.ligacao.enviar({"t": "pov_fim"})
 
-    def _online_acao(self, acao: str):
+    def _online_acao(self, acao: str, forca: float = None):
         if acao == "remate":
             self._online_pedir_remate()
         elif self.online == "convidado":
-            self.ligacao.enviar({"t": "acao", "a": acao})
+            msg = {"t": "acao", "a": acao}
+            if forca is not None:
+                msg["f"] = round(forca)                  # passe forte (passe_forte.py)
+            self.ligacao.enviar(msg)
         elif acao == "passe":
-            self._acao_passe()
+            self._acao_passe(forca=forca)
         elif acao == "trocar":
             self._selecionar_jogador_proximo()
         elif acao == "finta":
@@ -1091,9 +1110,11 @@ class OnlineMixin:
                     self._online_fechar_rede()
                     self.running = False
                     return
-                if self.online == "anfitriao" and acao == "reiniciar":
-                    self._online_comecar(self.equipa_casa_id, self.equipa_fora_id)
-                    return
+                if acao == "revanche":
+                    self._rev_pedir()                    # os dois têm de carregar (revanche.py)
+                    if not self.fim_jogo:
+                        return                           # já começou o jogo novo
+                    continue
                 if self.online == "anfitriao" and acao == "equipas":
                     self._online_abrir_sala()
                     return
@@ -1105,8 +1126,10 @@ class OnlineMixin:
                     self.menu_pausa = MenuPausa(self.screen, modo_online=True)
                 elif k == pygame.K_F3:
                     self.show_debug = not self.show_debug
+                elif self._emote_tecla(k):
+                    pass                                 # teclas 1-4 e 0: emotes (emotes.py)
                 elif k == pygame.K_z:
-                    self._online_acao("passe")
+                    self._passe_premir(sem_bola=True)    # o passe sai ao largar (passe forte se mantiver)
                 elif k == pygame.K_x:
                     self._online_pedir_remate()          # stickada (remate na primeira pessoa)
                 elif k == pygame.K_v:
@@ -1115,6 +1138,10 @@ class OnlineMixin:
                     self._online_acao("roleta")
                 elif k in (pygame.K_TAB, pygame.K_c, pygame.K_SPACE):
                     self._online_acao("trocar")
+            elif event.type == pygame.KEYUP and event.key == pygame.K_z:
+                forca = self._passe_largar()             # passe forte se manteve a tecla (passe_forte.py)
+                if forca is not None:
+                    self._online_acao("passe", forca if forca > PASSE_NORMAL + 1 else None)
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if event.pos[0] >= WIDTH - 56 and event.pos[1] <= 56:
                     self.pausado = True

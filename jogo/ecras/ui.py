@@ -14,6 +14,11 @@ from settings import *
 from team import carregar_logo_equipa, obter_info_equipa
 import comando
 import teclado
+
+
+def _pct_auto():
+    import dificuldade_auto
+    return dificuldade_auto.percentagem()
 from cores import cor_texto_sobre, cor_visivel_em_escuro, clarear, escurecer, misturar
 
 COR_DOURADO = (255, 205, 60)
@@ -161,7 +166,8 @@ class HUDController:
                 t_cron = self.font_time.render(f"{t.get('missao', 1)}/8", True, (255, 220, 80))
             else:
                 t_cron = self.font_time.render(f"{t['golos']}/{t['remates']}", True, (255, 220, 80))
-            nome = {"colega": "TESTE + COLEGA", "adversario": "TESTE vs DEFESA", "tutorial": "TUTORIAL"}.get(
+            nome = {"colega": "TESTE + COLEGA", "adversario": "TESTE vs DEFESA", "tutorial": "TUTORIAL",
+                    "livre": "TREINO LIVRE"}.get(
                 getattr(game, "teste_variante", "sozinho"), "MODO TESTE")
             t_parte = self.font_mini.render(nome, True, (170, 195, 235))
         else:
@@ -180,8 +186,10 @@ class HUDController:
         # ── Dificuldade da IA (canto superior esquerdo; no online não há IA) ──
         if not getattr(game, "online", None):
             dif_str = getattr(game, "dificuldade", "normal").lower()
-            nomes_dif = {"facil": "FÁCIL", "normal": "NORMAL", "dificil": "DIFÍCIL"}
-            cores_dif = {"facil": (60, 210, 110), "normal": (70, 160, 255), "dificil": (255, 75, 75)}
+            nomes_dif = {"facil": "FÁCIL", "normal": "NORMAL", "dificil": "DIFÍCIL",
+                         "auto": f"AUTO {round(_pct_auto())}%"}
+            cores_dif = {"facil": (60, 210, 110), "normal": (70, 160, 255), "dificil": (255, 75, 75),
+                         "auto": (170, 110, 255)}
             cor_badge = cores_dif.get(dif_str, (70, 160, 255))
             rotulo = f"IA  {nomes_dif.get(dif_str, 'NORMAL')}"
             if getattr(game, "dois_jogadores", False):

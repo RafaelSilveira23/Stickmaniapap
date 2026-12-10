@@ -658,7 +658,8 @@ class Player(pygame.sprite.Sprite):
     # Ações                                                                #
     # ------------------------------------------------------------------ #
 
-    def fazer_passe(self, bola, direcao_vec: pygame.math.Vector2):
+    def fazer_passe(self, bola, direcao_vec: pygame.math.Vector2, forca: float = None):
+        """Passe normal, ou mais forte com 'forca' (manter a tecla do passe; ball.PASSE_FORTE_FORCA)."""
         if not self.tem_bola or bola is None:
             return
         self._comecar_acao("passe", 0.30)
@@ -667,7 +668,7 @@ class Player(pygame.sprite.Sprite):
         if direcao_vec.length_squared() == 0:
             direcao_vec = pygame.math.Vector2(1, 0)
         self._olhar_para(direcao_vec)
-        bola.libertar(direcao_vec.normalize() * PASSE_FORCA, dono_anterior=self)
+        bola.libertar(direcao_vec.normalize() * (forca or PASSE_FORCA), dono_anterior=self, passe=True)
 
     def fazer_remate(self, bola, direcao_vec: pygame.math.Vector2):
         if not self.tem_bola or bola is None:

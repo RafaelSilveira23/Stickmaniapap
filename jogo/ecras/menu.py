@@ -31,7 +31,7 @@ from graficos import (gradiente_radial, luz, cone_luz, sombra_suave, brilho_reta
 # Estatísticas da partida                                                #
 # ====================================================================== #
 
-def desenhar_estatisticas(s, game, centro_x: int, y: int, largura: int, passo: int = 26):
+def desenhar_estatisticas(s, game, centro_x: int, y: int, largura: int, passo: int = 26, sem=()):
     """
     Estatísticas da partida (remates, defesas, posse e faltas), usadas na pausa e no fim do jogo.
     Cada linha tem o valor da casa à esquerda, o nome ao centro e o valor do visitante à direita,
@@ -40,7 +40,8 @@ def desenhar_estatisticas(s, game, centro_x: int, y: int, largura: int, passo: i
     cor_c = cor_visivel_em_escuro(game.kit_casa["principal"], 120)
     cor_f = cor_visivel_em_escuro(game.kit_fora["principal"], 120)
     x0 = centro_x - largura // 2
-    for k, (nome, va, vv, ta, tv) in enumerate(game.estatisticas_jogo()):
+    linhas = [l for l in game.estatisticas_jogo() if l[0] not in sem]     # sem = linhas a esconder
+    for k, (nome, va, vv, ta, tv) in enumerate(linhas):
         yy = y + k * passo
         texto(s, ta, 15, COR_TEXTO if va >= vv else COR_TEXTO_SUAVE, (x0, yy), ancora="midleft")
         texto(s, nome.upper(), 10, COR_TEXTO_SUAVE, (centro_x, yy))
@@ -412,6 +413,8 @@ MODOS_TESTE = [
      (40, 190, 100), "jogador"),
     ("teste_adversario", "CONTRA UM ADVERSÁRIO", "Um defesa tenta tirar-te a bola antes do remate",
      (255, 110, 90), "escudo"),
+    ("teste_livre", "TREINO LIVRE", "Sem adversários nem relógio: R bola nos pés, T muda o guarda-redes",
+     (190, 120, 255), "avancar"),
 ]
 
 
@@ -531,7 +534,8 @@ class EcraControlos:
     """
     # Itens que podem ter o foco (setas ↑ ↓). Os "k_..." são as ações do teclado (teclado.py).
     ITENS_TECLAS = ("esquema",) + tuple("k_" + a for _s, linhas in CONTROLOS for a, _t, _d in linhas if a)
-    ITENS = ITENS_TECLAS + ("ecra", "arcade", "passe", "repeticao", "efeitos", "publico", "voltar")
+    ITENS = ITENS_TECLAS + ("ecra", "arcade", "passe", "repeticao", "comentarios", "daltonico", "efeitos",
+                            "publico", "voltar")
 
     def __init__(self, screen: pygame.Surface):
         self.screen = screen
@@ -539,6 +543,8 @@ class EcraControlos:
         self.ecra_inteiro = False          # o Game atualiza isto antes de desenhar
         self.estilo_arcade = True
         self.repeticao = True               # repetição dos golos (repeticao.py)
+        self.comentarios = True             # comentários por texto (comentador.py)
+        self.daltonico = False              # modo para daltónicos (daltonico.py)
         self.tipo_passe = "z"               # "z" (tecla do passe) ou "clique" (clicar no colega)
         self.vol_efeitos = 0.8              # 0.0 a 1.0 (o Game lê e grava)
         self.vol_publico = 0.5
@@ -574,12 +580,14 @@ class EcraControlos:
             y += 6
         p = self.rect_painel_ecra = pygame.Rect(830, 118, 380, 500)
         self.linhas = {
-            "ecra": pygame.Rect(p.left + 16, p.top + 46, p.width - 32, 46),
-            "arcade": pygame.Rect(p.left + 16, p.top + 94, p.width - 32, 46),
-            "passe": pygame.Rect(p.left + 16, p.top + 142, p.width - 32, 46),
-            "repeticao": pygame.Rect(p.left + 16, p.top + 190, p.width - 32, 46),
-            "efeitos": pygame.Rect(p.left + 16, p.top + 282, p.width - 32, 46),
-            "publico": pygame.Rect(p.left + 16, p.top + 330, p.width - 32, 46),
+            "ecra": pygame.Rect(p.left + 16, p.top + 42, p.width - 32, 40),
+            "arcade": pygame.Rect(p.left + 16, p.top + 82, p.width - 32, 40),
+            "passe": pygame.Rect(p.left + 16, p.top + 122, p.width - 32, 40),
+            "repeticao": pygame.Rect(p.left + 16, p.top + 162, p.width - 32, 40),
+            "comentarios": pygame.Rect(p.left + 16, p.top + 202, p.width - 32, 40),
+            "daltonico": pygame.Rect(p.left + 16, p.top + 242, p.width - 32, 40),
+            "efeitos": pygame.Rect(p.left + 16, p.top + 322, p.width - 32, 38),
+            "publico": pygame.Rect(p.left + 16, p.top + 360, p.width - 32, 38),
         }
         # Seletor do tipo de passe: duas metades, a tecla do passe e "CLIQUE"
         self.rect_seletor_passe = pygame.Rect(0, 0, 132, 32)
@@ -590,6 +598,10 @@ class EcraControlos:
         self.rect_interruptor_arcade.centery = self.linhas["arcade"].centery
         self.rect_interruptor_rep = self.rect_interruptor.copy()
         self.rect_interruptor_rep.centery = self.linhas["repeticao"].centery
+        self.rect_interruptor_com = self.rect_interruptor.copy()
+        self.rect_interruptor_com.centery = self.linhas["comentarios"].centery
+        self.rect_interruptor_dal = self.rect_interruptor.copy()
+        self.rect_interruptor_dal.centery = self.linhas["daltonico"].centery
         self.barras = {k: pygame.Rect(p.left + 150, self.linhas[k].centery - 4, 190, 8)
                        for k in ("efeitos", "publico")}
 
@@ -686,6 +698,8 @@ class EcraControlos:
                     return "tipo_passe"
                 if item == "repeticao":
                     return "repeticao"
+                if item in ("comentarios", "daltonico"):
+                    return item
                 if item == "voltar":
                     return "voltar"
             if event.key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_a, pygame.K_d):
@@ -701,6 +715,8 @@ class EcraControlos:
                     return "tipo_passe"
                 if item == "repeticao":
                     return "repeticao"
+                if item in ("comentarios", "daltonico"):
+                    return item
                 if item in ("efeitos", "publico"):
                     atual = self.vol_efeitos if item == "efeitos" else self.vol_publico
                     return self._mudar_volume(item, atual + passo)
@@ -727,7 +743,8 @@ class EcraControlos:
                         self.a_mudar = acao
                         return "mover"
             for k, acao in (("ecra", "ecra_inteiro"), ("arcade", "estilo_arcade"),
-                            ("passe", "tipo_passe"), ("repeticao", "repeticao")):
+                            ("passe", "tipo_passe"), ("repeticao", "repeticao"), ("comentarios", "comentarios"),
+                            ("daltonico", "daltonico")):
                 if self.linhas[k].collidepoint(event.pos):
                     self.foco = self.ITENS.index(k)
                     return acao
@@ -911,8 +928,22 @@ class EcraControlos:
         texto(s, "o lance passa outra vez em câmara lenta", 11, COR_TEXTO_SUAVE,
               (caixa.left + 30, linha.centery + 12), ancora="midleft", negrito=False)
         _interruptor(s, self.rect_interruptor_rep.center, self.repeticao, self._k_foco[i_rep])
+        i_com = self.ITENS.index("comentarios")
+        linha = self.linhas["comentarios"]
+        self._destaque(s, linha, self._k_foco[i_com])
+        texto(s, "Comentários", 16, COR_TEXTO, (caixa.left + 30, linha.centery - 8), ancora="midleft")
+        texto(s, "frases do comentador nos lances", 11, COR_TEXTO_SUAVE,
+              (caixa.left + 30, linha.centery + 12), ancora="midleft", negrito=False)
+        _interruptor(s, self.rect_interruptor_com.center, self.comentarios, self._k_foco[i_com])
+        i_dal = self.ITENS.index("daltonico")
+        linha = self.linhas["daltonico"]
+        self._destaque(s, linha, self._k_foco[i_dal])
+        texto(s, "Modo para daltónicos", 16, COR_TEXTO, (caixa.left + 30, linha.centery - 8), ancora="midleft")
+        texto(s, "azul contra laranja e símbolos nos pés", 11, COR_TEXTO_SUAVE,
+              (caixa.left + 30, linha.centery + 11), ancora="midleft", negrito=False)
+        _interruptor(s, self.rect_interruptor_dal.center, self.daltonico, self._k_foco[i_dal])
 
-        y = caixa.top + 244
+        y = caixa.top + 288
         pygame.draw.line(s, (40, 65, 120), (caixa.left + 30, y), (caixa.right - 30, y), 1)
         texto(s, "SOM", 16, COR_DESTAQUE, (caixa.left + 30, y + 22), ancora="midleft")
         for i, (k, nome, desc, valor) in enumerate((
@@ -925,16 +956,16 @@ class EcraControlos:
             self._barra_volume(s, k, valor, self._k_foco[i])
 
         # Sobre o jogo
-        y = caixa.top + 388
+        y = caixa.top + 408
         pygame.draw.line(s, (40, 65, 120), (caixa.left + 30, y), (caixa.right - 30, y), 1)
-        texto(s, "SOBRE", 16, COR_DESTAQUE, (caixa.left + 30, y + 20), ancora="midleft")
-        emb = emblema_sticks(52)
-        s.blit(emb, emb.get_rect(center=(caixa.left + 68, y + 72)))
-        texto(s, "STICKMANIA", 20, COR_TEXTO, (caixa.left + 112, y + 52), ancora="midleft")
-        texto(s, f"Hóquei em patins 2D  •  versão {VERSAO_JOGO}", 12, COR_TEXTO_SUAVE, (caixa.left + 112, y + 74),
+        texto(s, "SOBRE", 16, COR_DESTAQUE, (caixa.left + 30, y + 16), ancora="midleft")
+        emb = emblema_sticks(42)
+        s.blit(emb, emb.get_rect(center=(caixa.left + 62, y + 56)))
+        texto(s, "STICKMANIA", 18, COR_TEXTO, (caixa.left + 106, y + 40), ancora="midleft")
+        texto(s, f"Hóquei em patins 2D  •  versão {VERSAO_JOGO}", 12, COR_TEXTO_SUAVE, (caixa.left + 106, y + 58),
               ancora="midleft", negrito=False)
         texto(s, "Projeto PAP  •  2026/2027  •  Python + pygame-ce", 12, COR_TEXTO_SUAVE,
-              (caixa.left + 112, y + 92), ancora="midleft", negrito=False)
+              (caixa.left + 106, y + 74), ancora="midleft", negrito=False)
 
         self.btn_voltar.draw(s, (-1, -1), focado=self.ITENS[self.foco] == "voltar")
         texto(s, "↑ ↓  escolher     ← →  ajustar     ENTER  confirmar ou mudar a tecla     ESC  voltar", 12,
@@ -993,6 +1024,7 @@ class TeamSelectMenu:
             Botao((cx - 222, 512, 140, 38), "FÁCIL", "facil", cor=(40, 180, 90), tamanho_texto=17),
             Botao((cx - 70, 512, 140, 38), "NORMAL", "normal", cor=(50, 140, 255), tamanho_texto=17),
             Botao((cx + 82, 512, 140, 38), "DIFÍCIL", "dificil", cor=(230, 70, 70), tamanho_texto=17),
+            Botao((cx + 234, 512, 140, 38), "AUTO", "auto", cor=(150, 90, 230), tamanho_texto=17),
         ]
         # Um ou dois jogadores (à esquerda da dificuldade)
         self.botoes_jog = [
@@ -1050,7 +1082,7 @@ class TeamSelectMenu:
         return self.dificuldade
 
     def ciclar_dificuldade(self):
-        ordem = ["facil", "normal", "dificil"]
+        ordem = ["facil", "normal", "dificil", "auto"]
         idx = ordem.index(self.dificuldade) if self.dificuldade in ordem else 1
         self.dificuldade = ordem[(idx + 1) % len(ordem)]
 
@@ -1290,6 +1322,8 @@ class TeamSelectMenu:
                 texto(s, "DIFICULDADE DA IA", 14, (200, 220, 255), (WIDTH // 2, 496))
                 for b in self.botoes_dif:
                     b.ativo = (b.acao == self.dificuldade)
+                    if b.acao == "auto":
+                        b.texto = DIFICULDADES["auto"]["nome"].upper()     # «AUTO 64%» (dificuldade_auto.py)
                     b.draw(s, mpos)
                 desc = DIFICULDADES.get(self.dificuldade, {}).get("descricao", "")
                 texto(s, desc, 13, (160, 195, 240), (WIDTH // 2, 568), negrito=False)
@@ -1549,7 +1583,7 @@ class MenuPausa:
                   (WIDTH // 2, caixa.top + 140), negrito=False)
         if self.com_stats:
             pygame.draw.line(s, (45, 65, 115), (caixa.left + 40, caixa.top + 156), (caixa.right - 40, caixa.top + 156))
-            desenhar_estatisticas(s, game, WIDTH // 2, caixa.top + 172, 300, 23)
+            desenhar_estatisticas(s, game, WIDTH // 2, caixa.top + 172, 300, 23, sem=("Remates à baliza",))
 
         self.lista.draw(s)
         if self.modo_carreira:
@@ -1585,11 +1619,17 @@ class EcraFimJogo:
         self.caixa = pygame.Rect(WIDTH // 2 - 460, 62, 920, 586)
         y, bh = self.caixa.bottom - 84, 58
         cx = WIDTH // 2
-        if online == "convidado":
-            # Quem decide se se joga outra vez é o anfitrião; o convidado só pode sair
-            self.lista = ListaBotoes([
-                BotaoMenu((cx - 210, y, 420, bh), "SAIR DO JOGO ONLINE", "", "menu", (150, 110, 255), "casa",
-                          seta=False, tamanho=19)])
+        if online:
+            # Jogo online: REVANCHE (os dois têm de carregar; revanche.py) e sair. Só o anfitrião muda as equipas.
+            bw = 270
+            botoes = [BotaoMenu((cx - bw - bw // 2 - 14, y, bw, bh), "REVANCHE", "", "revanche", (40, 190, 100),
+                                "recomecar", seta=False, tamanho=19)]
+            if online == "anfitriao":
+                botoes.append(BotaoMenu((cx - bw // 2, y, bw, bh), "MUDAR EQUIPAS", "", "equipas", (50, 140, 255),
+                                        "jogador", seta=False, tamanho=19))
+            botoes.append(BotaoMenu((cx + bw // 2 + 14, y, bw, bh), "SAIR DO ONLINE", "", "menu", (150, 110, 255),
+                                    "casa", seta=False, tamanho=19))
+            self.lista = ListaBotoes(botoes)
         elif modo_carreira:
             # O resultado conta para o campeonato: só se pode continuar
             self.lista = ListaBotoes([
@@ -1607,14 +1647,27 @@ class EcraFimJogo:
             ])
         self._titulo = titulo_estilizado("FIM DO JOGO", fontes.SysFont("Arial Black", 46), (255, 255, 255),
                                          (170, 200, 255), contorno=4)
+        # Separadores RESUMO | ESTATÍSTICAS (tecla TAB ou clique)
+        self.vista = "resumo"
+        self.rects_vista = [(v, pygame.Rect(self.caixa.right - 268 + k * 126, self.caixa.top + 16, 120, 28))
+                            for k, v in enumerate(("resumo", "estatisticas"))]
 
     def handle_event(self, event) -> str | None:
         if event.type == pygame.QUIT:
             return "sair"
-        if event.type == pygame.KEYDOWN and self.online == "convidado":
-            if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_ESCAPE):
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_TAB:
+            self.vista = "estatisticas" if self.vista == "resumo" else "resumo"
+            return "mover"
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            for v, r in self.rects_vista:
+                if r.collidepoint(event.pos):
+                    self.vista = v
+                    return "mover"
+        if event.type == pygame.KEYDOWN and self.online:
+            if event.key == pygame.K_r:
+                return "revanche"
+            if event.key == pygame.K_ESCAPE:
                 return "menu"
-            return None
         if event.type == pygame.KEYDOWN and self.modo_carreira:
             if event.key in (pygame.K_RETURN, pygame.K_KP_ENTER, pygame.K_SPACE, pygame.K_ESCAPE):
                 return "continuar"
@@ -1686,6 +1739,64 @@ class EcraFimJogo:
             pygame.draw.rect(sombra, (5, 8, 20, 60), sombra.get_rect(), border_radius=24)
             s.blit(sombra, zona_s)
 
+    def _separadores(self, s):
+        mpos = pygame.mouse.get_pos()
+        for v, r in self.rects_vista:
+            ativo = self.vista == v
+            pygame.draw.rect(s, (40, 110, 220) if ativo else ((34, 48, 86) if r.collidepoint(mpos) else (20, 30, 58)),
+                             r, border_radius=15)
+            pygame.draw.rect(s, (140, 180, 255) if ativo else (70, 90, 140), r, 1, border_radius=15)
+            texto(s, "RESUMO" if v == "resumo" else "ESTATÍSTICAS", 13,
+                  (255, 255, 255) if ativo else COR_TEXTO_SUAVE, r.center)
+
+    def _draw_estatisticas(self, s, game):
+        """Vista ESTATÍSTICAS: mapa dos remates, melhor em campo, barras das equipas e cada jogador."""
+        from estatisticas import desenhar_mapa_remates
+        caixa = self.caixa
+        info_c = obter_info_equipa(game.equipa_casa_id)
+        info_f = obter_info_equipa(game.equipa_fora_id)
+        cor_c = cor_visivel_em_escuro(game.kit_casa["principal"], 140)
+        cor_f = cor_visivel_em_escuro(game.kit_fora["principal"], 140)
+        texto(s, f"{info_c['nome']}   {game.golos_azul} - {game.golos_vermelho}   {info_f['nome']}", 22,
+              (255, 255, 255), (WIDTH // 2, caixa.top + 100), sombra=True)
+        # Mapa dos remates (à esquerda)
+        mapa = pygame.Rect(caixa.left + 40, caixa.top + 150, 420, 214)
+        desenhar_mapa_remates(s, game, mapa, cor_c, cor_f)
+        # Melhor em campo (à direita, em cima)
+        col = pygame.Rect(caixa.left + 500, caixa.top + 138, caixa.width - 540, 74)
+        melhor = game.melhor_em_campo() if hasattr(game, "melhor_em_campo") else None
+        pygame.draw.rect(s, (40, 32, 10), col, border_radius=14)
+        pygame.draw.rect(s, COR_DESTAQUE, col, 2, border_radius=14)
+        texto(s, "MELHOR EM CAMPO", 12, COR_DESTAQUE, (col.left + 18, col.top + 16), ancora="midleft")
+        if melhor:
+            nome, equipa, nota, st = melhor
+            cor = cor_c if equipa == "azul" else cor_f
+            texto(s, nome, 22, (255, 255, 255), (col.left + 18, col.top + 42), ancora="midleft", sombra=True)
+            texto(s, f"{st['golos']} golos  •  {st['remates']} remates  •  {st['passes']} passes  •  "
+                     f"{st['recuperacoes']} recuperações", 11, (225, 215, 180), (col.left + 18, col.top + 62),
+                  ancora="midleft", negrito=False)
+            nota_txt = f"{nota:.1f}".replace(".", ",")
+            pygame.draw.circle(s, cor, (col.right - 38, col.centery), 24)
+            texto(s, nota_txt, 18, (255, 255, 255), (col.right - 38, col.centery), sombra=True)
+        else:
+            texto(s, "Ninguém se destacou neste jogo", 15, COR_TEXTO_SUAVE, (col.left + 18, col.top + 44),
+                  ancora="midleft", negrito=False)
+        # Barras das equipas
+        desenhar_estatisticas(s, game, col.centerx, caixa.top + 246, col.width - 40, 26)
+        # Os jogadores de cada equipa (os que mais fizeram)
+        y0 = caixa.top + 400
+        for equipa, info, cor, x in (("azul", info_c, cor_c, caixa.left + 40), ("vermelho", info_f, cor_f, caixa.left + 480)):
+            texto(s, info["nome"].upper(), 12, cor, (x, y0), ancora="midleft")
+            texto(s, "G   R   P   REC", 11, COR_TEXTO_SUAVE, (x + 400, y0), ancora="midright", negrito=False)
+            jogadores = game.jogadores_da_equipa(equipa) if hasattr(game, "jogadores_da_equipa") else []
+            for k, (nome, st) in enumerate(jogadores):
+                yy = y0 + 21 + k * 19
+                texto(s, nome, 13, (220, 230, 250), (x, yy), ancora="midleft", negrito=False)
+                texto(s, f"{st['golos']}   {st['remates']}   {st['passes']}   {st['recuperacoes']}", 13,
+                      (220, 230, 250), (x + 400, yy), ancora="midright", negrito=False)
+            if not jogadores:
+                texto(s, "sem dados", 12, COR_TEXTO_SUAVE, (x, y0 + 21), ancora="midleft", negrito=False)
+
     def draw(self, game):
         s = self.screen
         if self._fundo is None:
@@ -1705,6 +1816,11 @@ class EcraFimJogo:
         caixa = self.caixa
         painel_vidro(s, caixa, 22, 236, (90, 130, 210))
         s.blit(self._titulo, self._titulo.get_rect(center=(WIDTH // 2, caixa.top + 46)))
+        self._separadores(s)
+        if self.vista == "estatisticas":
+            self._draw_estatisticas(s, game)
+            self._draw_fundo_ecra(s)
+            return
 
         info_c = obter_info_equipa(game.equipa_casa_id)
         info_f = obter_info_equipa(game.equipa_fora_id)
@@ -1736,7 +1852,7 @@ class EcraFimJogo:
             msg, cor = "EMPATE!", COR_DESTAQUE
         texto(s, msg, 28, cor, (WIDTH // 2, caixa.top + 442), sombra=True)
         # Estatísticas da partida entre as duas equipas
-        desenhar_estatisticas(s, game, WIDTH // 2, caixa.top + 300, 172, 29)
+        desenhar_estatisticas(s, game, WIDTH // 2, caixa.top + 298, 172, 25)
 
         if self.jogador:
             j = self.jogador
@@ -1751,19 +1867,27 @@ class EcraFimJogo:
             texto(s, linha, 15, cor_nota(j["nota"]), pil.center)
         elif self.modo_carreira:
             texto(s, f"MODO CARREIRA  •  {self.jornada}", 14, COR_DESTAQUE, (WIDTH // 2, caixa.top + 96))
+        elif getattr(game, "_auto_mudanca", None):
+            antes, depois = game._auto_mudanca           # dificuldade AUTO (dificuldade_auto.py)
+            seta = "sobe" if depois > antes else ("desce" if depois < antes else "fica")
+            texto(s, f"DIFICULDADE AUTO  •  a IA {seta}: {antes} % → {depois} %", 14, (190, 150, 255),
+                  (WIDTH // 2, caixa.top + 96))
         elif self.online:
-            pontos = "." * (1 + int(self.t * 2) % 3)
-            msg = (f"JOGO ONLINE  •  à espera que o anfitrião recomece{pontos}" if self.online == "convidado"
-                   else "JOGO ONLINE  •  escolhe se jogam outra vez")
-            texto(s, msg, 14, COR_DESTAQUE, (WIDTH // 2, caixa.top + 96))
+            rev = game.rev_texto() if hasattr(game, "rev_texto") else None      # revanche.py
+            msg = rev or "JOGO ONLINE  •  carrega em REVANCHE para jogarem outra vez com os clubes trocados"
+            texto(s, msg, 14, (120, 230, 150) if rev else COR_DESTAQUE, (WIDTH // 2, caixa.top + 96))
 
+        self._draw_fundo_ecra(s)
+
+    def _draw_fundo_ecra(self, s):
+        """Botões de baixo, a linha das teclas e os confetes (as duas vistas)."""
         self.lista.draw(s)
-        if self.online == "convidado":
-            dica = "ENTER  sair do jogo online"
+        if self.online:
+            dica = "← →  escolher     ENTER  confirmar     R  revanche     TAB  estatísticas     ESC  sair do online"
         elif self.modo_carreira:
-            dica = "ENTER  continuar"
+            dica = "ENTER  continuar     TAB  estatísticas"
         else:
-            dica = "← →  escolher     ENTER  confirmar     R  jogar de novo     ESC  menu principal"
+            dica = "← →  escolher     ENTER  confirmar     R  jogar de novo     TAB  estatísticas     ESC  menu principal"
         texto(s, dica, 12, (120, 145, 195), (WIDTH // 2, HEIGHT - 22), negrito=False)
         if self._confetes:
             for x, y, _v, cor, fase, tam in self._confetes:

@@ -118,6 +118,7 @@ class FintasMixin:
             j._roleta_ok_ms = pygame.time.get_ticks()     # para a conquista «roleta mágica»
             j._cooldown_desarme = max(j._cooldown_desarme, 0.5)
             self._pop_finta("ROLETA!", j, (255, 140, 200))
+            self._com_dizer("roleta", j)                 # comentador.py
             som.tocar("publico_uh", 0.55)
 
     @staticmethod
@@ -165,6 +166,7 @@ class FintasMixin:
         if enganou:
             j._cooldown_desarme = max(j._cooldown_desarme, 0.45)
             self._pop_finta("FINTA!", j, (120, 230, 255))
+            self._com_dizer("finta", j)                  # comentador.py
             som.tocar("publico_uh", 0.5)
             if getattr(self, "stats_jogo", None) is not None and "fintas" in self.stats_jogo[j.equipa]:
                 self.stats_jogo[j.equipa]["fintas"] += 1

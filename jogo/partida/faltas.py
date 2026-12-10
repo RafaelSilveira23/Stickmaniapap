@@ -67,16 +67,20 @@ class FaltasMixin:
             self._falta_cartao = "amarelo"
             self._falta_timer = 3.0
             self._msg_falta_sub = f"CARTÃO AMARELO para {infrator.nome} (aviso)  •  " + self._msg_falta_sub
+            self._com_dizer("amarelo", infrator, forcar=True)                # comentador.py
         elif cartao and self._dar_cartao(infrator, cartao):
             self._falta_cartao = cartao
             self._falta_timer = 3.0
             nome = "CARTÃO VERMELHO" if cartao == "vermelho" else "CARTÃO AZUL"
             fora = "expulso" if cartao == "vermelho" else f"{int(CARTAO_AZUL_S)} s fora"
             self._msg_falta_sub = f"{nome} para {infrator.nome} ({fora})"
+            self._com_dizer(cartao, infrator, forcar=True)                   # comentador.py
 
         marcador = self.bola.dono
         if marcador is None:
             return
+        if self._falta_tipo in ("livre_direto", "penalti"):
+            self._com_dizer(self._falta_tipo, marcador)                       # comentador.py
         if self._falta_tipo == "livre":
             self._afastar_adversarios(pos_bola, infrator.equipa)
             # Quem bate fica virado para o colega mais perto (o anel mostra logo a quem vai o passe)
@@ -271,6 +275,7 @@ class FaltasMixin:
             alvo = pygame.math.Vector2(gx - marcador.pos_x, cy + u - marcador.pos_y)
             if self.stats_jogo is not None:
                 self.stats_jogo[marcador.equipa]["remates"] += 1
+                self._est_remate(marcador)
             marcador.fazer_remate_com_forca(self.bola, alvo, REMATE_FORCA * random.uniform(0.95, 1.1))
         else:
             # Passe para um colega: de preferência o que está mais à frente (mais perto da baliza)

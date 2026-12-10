@@ -100,6 +100,14 @@ stickmaniapap/
 | | `rink.py`, `baliza.py`, `camera.py`, `animation.py` | Ringue, balizas, câmara em perspetiva e animações |
 | | `efeitos.py`, `repeticao.py`, `comando.py`, `teclado.py` | Estilo arcade, repetição dos golos, comando e teclas escolhidas nas definições |
 | | `golos_guardados.py`, `golos_menu.py` | Guardar golos (tecla G na repetição) e a galeria «Golos guardados» |
+| | `estatisticas.py` | Números de cada jogador, mapa dos remates e melhor em campo (fim do jogo) |
+| | `passe_forte.py` | Passe forte: manter a tecla do passe carrega um passe mais rápido e longo |
+| | `dificuldade_auto.py` | Dificuldade AUTO: a IA ajusta-se aos resultados nos jogos rápidos |
+| | `treino_livre.py` | Modo teste → Treino livre (R bola nos pés, T guarda-redes, km/h do remate) |
+| | `comentador.py` | Comentários por texto nos lances (desligam-se nas Definições) |
+| | `intervalo.py` | Ecrã do intervalo: resultado, golos, remates, energia, trocas e tática |
+| | `entrada.py` | Entrada das equipas antes do apito inicial (qualquer tecla salta) |
+| | `daltonico.py` | Modo para daltónicos: azul contra laranja e símbolos nos pés |
 | `modos/` | `carreira.py`, `carreira_menu.py` | Modo carreira (base de dados SQLite, simulação, Taça Europeia) |
 | | `carreira_jogador.py`, `carreira_jogador_menu.py`, `vida.py` | Carreira de jogador e vida do jogador |
 | | `sonho_menu.py` | Equipa de Sonho: ecrãs das ligas de fantasia (os dados e as regras estão no servidor) |
@@ -110,6 +118,8 @@ stickmaniapap/
 | | `conquistas_menu.py` | Ecrã das conquistas e o botão da taça no menu principal |
 | `multijogador/` | `rede.py`, `online.py`, `online_menu.py` | Ligação ao servidor e jogo online |
 | | `atualizacoes.py` | Aviso de versão nova no menu principal (lê a versão no GitHub) |
+| | `revanche.py` | REVANCHE no fim do jogo online (os dois aceitam, clubes trocados) |
+| | `emotes.py` | Emotes rápidos no online (teclas 1 a 4; 0 esconde os do adversário) |
 | | `conta.py`, `conta_menu.py` | Conta do jogador, progresso na nuvem e ranking |
 | `som/` | `sons.py`, `canticos.py` | Sons reais (CC0, em `recursos/sons/reais`) e cânticos dos clubes |
 
@@ -149,6 +159,7 @@ importa os outros só pelo nome (por exemplo `import comando`).
 | `python ferramentas/analise/analise_simulacao.py` | Simula 400 épocas e verifica se os resultados são realistas |
 | `python ferramentas/analise/medir_jogabilidade.py jogo` | Joga partidas IA contra IA e conta golos, faltas e problemas |
 | `python ferramentas/som/preparar_sons.py <pasta>` | Corta e equilibra as gravações reais (CC0) e grava os sons em `jogo/recursos/sons/reais` |
+| `python testes/correr.py` | Corre os 11 testes automáticos (sem janela, sem som e sem internet) |
 | `python docs/relatorio/gerar_individuais.py --pdf` | Gera os dois relatórios individuais a partir do conjunto |
 | `python servidor/servidor.py` | Servidor online no próprio PC (para testar: `set STICKMANIA_SERVIDOR=ws://localhost:8765`) |
 

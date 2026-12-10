@@ -272,8 +272,20 @@ class AgentIA:
         pressao = self._adversario_mais_perto(adversarios)
         sob_pressao = pressao is not None and pressao[1] < 58
 
-        # 2) Rematar: perto, com ângulo e linha de remate livre
+        # 2a) Recarga: apanhou o ressalto de uma defesa perto da baliza -> remata de primeira
+        #     (sem esperar e mesmo com alguém à frente, como no hóquei a sério; goalkeeper.py)
         angulo_ok = abs(dy) < frente * 1.1 + 15
+        if (getattr(bola, "recarga_timer", 0) > 0 and 45 < frente < self.cfg.get("dist_remate", 225) + 40
+                and angulo_ok):
+            v = pygame.math.Vector2(self.linha_adv - j.pos_x, self._alvo_remate() - j.pos_y)
+            if v.length_squared() > 0:
+                v.normalize_ip()
+                erro = self.cfg.get("erro_mira", 0.08) * 1.5
+                j.fazer_remate(bola, v.rotate_rad(random.uniform(-erro, erro)))
+                self._remate_cooldown = self.cfg.get("remate_cooldown", 1.4)
+                return
+
+        # 2) Rematar: perto, com ângulo e linha de remate livre
         if (frente < self.cfg.get("dist_remate", 225) and angulo_ok and self._remate_cooldown <= 0
                 and self._tempo_com_bola > 0.3):
             alvo_y = self._alvo_remate()
@@ -328,7 +340,8 @@ class AgentIA:
         j = self.jogador
         # Passe para onde o colega VAI estar (antecipação)
         dist = _dist(j.pos_x, j.pos_y, alvo.pos_x, alvo.pos_y)
-        t = dist / _VEL_PASSE
+        from ball import PASSE_FORTE_FORCA
+        t = dist / (PASSE_FORTE_FORCA * 0.92 if dist > 380 else _VEL_PASSE)
         tx = alvo.pos_x + alvo.vel_x * t
         ty = alvo.pos_y + alvo.vel_y * t
         v = pygame.math.Vector2(tx - j.pos_x, ty - j.pos_y)
@@ -337,7 +350,9 @@ class AgentIA:
         v.normalize_ip()
         erro = self.cfg.get("erro_mira", 0.08) * 0.5
         v = v.rotate_rad(random.uniform(-erro, erro))
-        j.fazer_passe(bola, v)
+        # Colega longe: passe forte (chega mais depressa, mas é mais difícil de dominar)
+        from ball import PASSE_FORTE_FORCA
+        j.fazer_passe(bola, v, PASSE_FORTE_FORCA * 0.92 if dist > 380 else None)
         if hasattr(bola, "marcar_recetor"):
             bola.marcar_recetor(alvo)
         self._passe_cooldown = self.cfg.get("passe_cooldown", 1.0)
@@ -431,6 +446,10 @@ class AgentIA:
             t = min(t, 0.8)
             tx = bola.pos_x + bola.vel.x * t
             ty = bola.pos_y + bola.vel.y * t
+            # Bola atrás de uma baliza: dar a volta à rede em vez de ficar encalhado contra ela
+            desvio = self._contornar_baliza(j.pos_x, j.pos_y, tx, ty)
+            if desvio is not None:
+                tx, ty = desvio
             self._mover_para(tx, ty, vel, colegas, None, chegar=False)
         else:
             tx, ty = self._posicao_tatica(bola.pos_x, bola.pos_y,
@@ -440,6 +459,22 @@ class AgentIA:
     # ------------------------------------------------------------------ #
     # Auxiliares                                                           #
     # ------------------------------------------------------------------ #
+
+    def _contornar_baliza(self, x, y, tx, ty):
+        """
+        Se o alvo (tx, ty) está atrás de uma das balizas e o jogador está do outro lado da rede,
+        devolve um ponto de passagem ao lado da baliza (do lado mais perto); senão None.
+        Sem isto, um jogador que ia buscar uma bola parada atrás da baliza ficava encalhado na rede.
+        """
+        for linha in (self.linha_adv, self.linha_prop):
+            fora = 1 if linha > _CENTRO_X else -1             # para que lado fica «atrás» desta baliza
+            alvo_atras = (tx - linha) * fora > 0
+            eu_atras = (x - linha) * fora > 8
+            perto_da_rede = abs(ty - self.baliza_y) < self.meia_boca + 90 or abs(y - self.baliza_y) < self.meia_boca + 90
+            if alvo_atras and not eu_atras and perto_da_rede:
+                lado = 1 if (ty + y) / 2 >= self.baliza_y else -1
+                return linha + fora * 30, self.baliza_y + lado * (self.meia_boca + 95)
+        return None
 
     def _ordem(self, x, y, colegas, folga: float = 0.0) -> int:
         """Quantos colegas estão mais perto de (x, y) do que este jogador (empates: pelo número).

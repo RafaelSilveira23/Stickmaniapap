@@ -15,6 +15,8 @@ VEL_MINIMA       = 8.0            # velocidade abaixo da qual a bola para
 VEL_RESSALTO     = 55.0
 OFFSET_BOLA      = 22
 PASSE_FORCA      = 400
+PASSE_FORTE_FORCA = 600           # passe forte (manter a tecla do passe): mais rápido e mais longe
+CONTROLO_FACIL   = 470            # px/s: acima disto o passe pode fugir ao stick de quem o recebe
 REMATE_FORCA     = 650
 RAIO_COLISAO     = 20
 PICK_UP_DIST     = 32
@@ -87,7 +89,10 @@ class Ball(pygame.sprite.Sprite):
         self._cooldown_dono  = None
         self._cooldown_timer = 0.0
 
-    def libertar(self, velocidade: pygame.math.Vector2, dono_anterior=None):
+    def libertar(self, velocidade: pygame.math.Vector2, dono_anterior=None, passe: bool = False):
+        """passe=True: a tacada é um passe (não conta como remate nas estatísticas nem tem som de remate)."""
+        self.foi_passe = passe
+        self._controlo_testado = set()      # quem já tentou dominar este passe rápido
         if self.dono is not None:
             self.dono.tem_bola = False
         self._cooldown_dono  = dono_anterior or self.dono
@@ -185,6 +190,10 @@ class Ball(pygame.sprite.Sprite):
     def update(self, dt, rink, todos_jogadores=None, guarda_redes=()):
         self._rink_rect = rink.rect
         self._rink = rink
+        if getattr(self, "recarga_timer", 0) > 0:
+            self.recarga_timer -= dt                 # ressalto de uma defesa ainda «quente» (goalkeeper.py)
+            if self.dono is not None and self.recarga_timer > 1.5:
+                self.recarga_timer = 1.5             # alguém a apanhou: tem pouco tempo para rematar
         # Temporizador de imunidade para quem acabou de rematar/passar
         if self._cooldown_timer > 0:
             self._cooldown_timer -= dt
@@ -409,5 +418,27 @@ class Ball(pygame.sprite.Sprite):
         if self.dono is not None:
             return False
         if jogador == self._cooldown_dono and self._cooldown_timer > 0:
+            return False
+        return self._dominar(jogador)
+
+    def _dominar(self, jogador) -> bool:
+        """
+        Passe muito rápido: quem o recebe pode não o conseguir dominar (uma vez por passe e por jogador).
+        A probabilidade de falhar cresce com a velocidade e é menor para quem tem melhor passe.
+        Se falhar, a bola bate no stick, perde velocidade e segue.
+        """
+        v = self.vel.length()
+        testados = getattr(self, "_controlo_testado", None)
+        if v <= CONTROLO_FACIL or testados is None or jogador in testados or not getattr(self, "foi_passe", False):
+            return True
+        testados.add(jogador)
+        excesso = min(1.0, (v - CONTROLO_FACIL) / (PASSE_FORTE_FORCA - CONTROLO_FACIL))
+        jeito = (getattr(jogador, "stat_passe", 75) - 60) / 40          # 0 (fraco) a 1 (muito bom)
+        falha = 0.38 * excesso * (1.0 - 0.6 * max(0.0, min(1.0, jeito)))
+        if random.random() < falha:
+            self.vel *= 0.55
+            self.vel.rotate_ip(random.uniform(-25, 25))
+            self._cooldown_dono, self._cooldown_timer = jogador, 0.25
+            self._evento("tabela", v * 0.4)
             return False
         return True

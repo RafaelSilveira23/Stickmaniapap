@@ -40,6 +40,7 @@ CONQUISTAS = [
     ("subir_divisao", "Subida de divisão", "Ganha a 2.ª divisão e sobe no modo carreira", "avancar", None),
     ("campeao", "Campeão nacional", "Ganha a 1.ª divisão no modo carreira", "trofeu", None),
     ("taca_europeia", "Rei da Europa", "Ganha a Taça Europeia no modo carreira", "estrela", None),
+    ("premiado", "Premiado", "Um jogador do teu clube ganha um prémio do fim de época na carreira", "trofeu", None),
     ("goleador", "Goleador", "Marca 50 golos com o teu jogador", "jogar", ("golos", 50)),
     ("veterano", "Veterano", "Acaba 25 jogos", "moeda", ("jogos", 25)),
 ]
@@ -198,6 +199,8 @@ class ConquistasMixin:
             self.cq_ganhar("campeao")
         if r.get("europa") == eu:
             self.cq_ganhar("taca_europeia")
+        if any(p["equipa_id"] == eu and p["tipo"] != "equipa_ano" for p in camp.guardar_premios()):
+            self.cq_ganhar("premiado")                   # prémios do fim de época (carreira.py)
 
     # ------------------------------------------------------------------ mensagem
     def _cq_update(self, dt: float):

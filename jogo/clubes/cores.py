@@ -114,12 +114,18 @@ def kit_alternativo(equipa_id: str) -> dict:
     }
 
 
+DALTONICO = False      # modo para daltónicos (daltonico.py); o Game muda isto conforme as definições
+
+
 def definir_equipamentos(casa_id: str, fora_id: str) -> tuple[dict, dict]:
     """
     Escolhe os equipamentos da partida.
     A equipa da casa joga sempre com o principal; a visitante usa o alternativo
     se as cores principais forem parecidas.
     """
+    if DALTONICO:
+        from daltonico import kits_daltonicos       # modo para daltónicos: azul contra laranja
+        return kits_daltonicos()
     kit_casa = kit_principal(casa_id)
     kit_fora = kit_principal(fora_id)
 

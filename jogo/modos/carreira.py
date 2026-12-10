@@ -119,6 +119,21 @@ CREATE TABLE IF NOT EXISTS jogador (
     posicao     TEXT NOT NULL CHECK (posicao IN ('guarda_redes', 'avancado', 'medio', 'defesa')),
     UNIQUE (equipa_id, nome)
 );
+CREATE TABLE IF NOT EXISTS direcao (
+    torneio_id  INTEGER PRIMARY KEY REFERENCES torneio(id),
+    objetivo    TEXT NOT NULL,      -- 'campeao', 'subir', 'top4', 'meio' ou 'nao_descer'
+    alvo        INTEGER NOT NULL,   -- pior lugar que ainda cumpre o objetivo
+    base        INTEGER NOT NULL    -- confiança no início da época (0 a 100)
+);
+CREATE TABLE IF NOT EXISTS premio (
+    torneio_id  INTEGER NOT NULL REFERENCES torneio(id),
+    tipo        TEXT NOT NULL,      -- 'marcador', 'guarda_redes', 'jogador_ano' ou 'equipa_ano'
+    ordem       INTEGER NOT NULL DEFAULT 0,
+    nome        TEXT NOT NULL,
+    equipa_id   TEXT NOT NULL REFERENCES equipa(id),
+    valor       TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (torneio_id, tipo, ordem)
+);
 CREATE TABLE IF NOT EXISTS estatistica (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     partida_id  INTEGER NOT NULL REFERENCES partida(id),
@@ -127,6 +142,13 @@ CREATE TABLE IF NOT EXISTS estatistica (
     UNIQUE (partida_id, jogador_id)
 );
 """
+
+# Objetivos da direção: confiança (0 a 100)
+CONF_INICIAL = 60          # no início da época
+CONF_BONUS_CUMPRIU = 10    # a mais se o objetivo da época anterior foi cumprido
+CONF_VITORIA, CONF_EMPATE, CONF_DERROTA = 5, 0, -8
+CONF_POR_LUGAR = 4         # por cada lugar acima (+) ou abaixo (-) do objetivo, depois da 3.ª jornada
+CONF_FALHOU = 40           # no fim da época, se o objetivo falhou
 
 # Probabilidade de cada posição marcar um golo num jogo simulado (o avançado marca mais)
 PESO_GOLO_POSICAO = {"avancado": 0.40, "medio": 0.23, "defesa": 0.14}
@@ -579,6 +601,149 @@ class Campeonato:
             "WHERE p.torneio_id = ? AND p.competicao = ? AND e.golos > 0 "
             "GROUP BY j.id ORDER BY golos DESC, j.nome ASC LIMIT ?",
             (self.torneio_id, self.liga_do_jogador, n)).fetchall()
+
+    # ------------------------------------------------------------------ #
+    # Objetivos da direção                                                 #
+    # ------------------------------------------------------------------ #
+    # No início de cada época a direção pede um objetivo conforme a força do clube na divisão.
+    # A confiança da direção começa em CONF_INICIAL (mais se o objetivo da época anterior foi cumprido)
+    # e muda com cada jogo e com o lugar na tabela. Se chegar a 0, o treinador é despedido.
+
+    NOMES_OBJETIVO = {"campeao": "Ser campeão", "subir": "Subir de divisão", "top4": "Ficar no top 4",
+                      "meio": "Ficar no top 6", "nao_descer": "Não descer de divisão"}
+
+    def _calcular_objetivo(self):
+        liga = self.liga_do_jogador
+        equipas = [l["equipa_id"] for l in self.classificacao()]
+        ordem = sorted(equipas, key=lambda e: -FORCA_EQUIPAS.get(e, 75))
+        i = ordem.index(self.equipa_jogador) if self.equipa_jogador in ordem else len(ordem) // 2
+        n = len(ordem)
+        if liga != LIGA1:
+            return ("subir", 1) if i <= 1 else ("top4", 4)
+        if i == 0:
+            return "campeao", 1
+        if i <= 2:
+            return "top4", 4
+        if i <= 5:
+            return "meio", 6
+        return "nao_descer", n - 1
+
+    def direcao(self) -> dict:
+        """Objetivo da época e confiança da direção: {"objetivo", "texto", "alvo", "confianca", "despedido", ...}."""
+        linha = self.con.execute("SELECT * FROM direcao WHERE torneio_id = ?", (self.torneio_id,)).fetchone()
+        if linha is None:
+            objetivo, alvo = self._calcular_objetivo()
+            base = CONF_INICIAL
+            ant = self.con.execute("SELECT d.alvo, t.id FROM torneio t JOIN direcao d ON d.torneio_id = t.id "
+                                   "WHERE t.id < ? AND t.equipa_jogador = ? ORDER BY t.id DESC LIMIT 1",
+                                   (self.torneio_id, self.equipa_jogador)).fetchone()
+            if ant is not None:
+                tab = self.classificacao(torneio_id=ant["id"])
+                pos = next((i + 1 for i, l in enumerate(tab) if l["equipa_id"] == self.equipa_jogador), 99)
+                base += CONF_BONUS_CUMPRIU if pos <= ant["alvo"] else 0
+            self.con.execute("INSERT INTO direcao (torneio_id, objetivo, alvo, base) VALUES (?, ?, ?, ?)",
+                             (self.torneio_id, objetivo, alvo, base))
+            self.con.commit()
+            linha = self.con.execute("SELECT * FROM direcao WHERE torneio_id = ?", (self.torneio_id,)).fetchone()
+        conf = linha["base"]
+        for p in self.jogos_do_jogador():
+            if not p["jogada"] or p["competicao"] == EUROPA:
+                continue
+            meus, deles = ((p["golos_casa"], p["golos_fora"]) if p["casa_id"] == self.equipa_jogador
+                           else (p["golos_fora"], p["golos_casa"]))
+            conf += CONF_VITORIA if meus > deles else (CONF_EMPATE if meus == deles else CONF_DERROTA)
+        pos = self.posicao_do_jogador()
+        jogadas = self.ultima_jornada_jogada()
+        if jogadas >= 3:
+            conf += (linha["alvo"] - pos) * CONF_POR_LUGAR      # acima do objetivo sobe, abaixo desce
+        cumprido = pos <= linha["alvo"]
+        if self.terminado and not cumprido:
+            conf -= CONF_FALHOU
+        conf = max(0, min(100, round(conf)))
+        return {"objetivo": linha["objetivo"], "texto": self.NOMES_OBJETIVO[linha["objetivo"]],
+                "alvo": linha["alvo"], "confianca": conf, "cumprido": cumprido, "posicao": pos,
+                "despedido": conf <= 0}
+
+    def ofertas_de_clube(self, n: int = 3) -> list:
+        """Depois de um despedimento: n clubes mais fracos do que o atual que querem o treinador."""
+        minha = FORCA_EQUIPAS.get(self.equipa_jogador, 75)
+        mais_fracos = sorted((e for e in EQUIPAS_PORTUGUESAS if FORCA_EQUIPAS.get(e, 75) < minha),
+                             key=lambda e: -FORCA_EQUIPAS.get(e, 75))
+        if len(mais_fracos) < n:
+            mais_fracos += [e for e in EQUIPAS_PORTUGUESAS if e != self.equipa_jogador and e not in mais_fracos]
+        return mais_fracos[:n]
+
+    # ------------------------------------------------------------------ #
+    # Prémios do fim de época                                              #
+    # ------------------------------------------------------------------ #
+
+    def calcular_premios(self) -> list:
+        """
+        Prémios da divisão do jogador, com os jogos jogados e os simulados:
+          • melhor marcador: quem marcou mais golos;
+          • melhor guarda-redes: o da equipa que sofreu menos golos por jogo;
+          • jogador do ano: golos + bónus por a equipa ter acabado bem classificada;
+          • equipa do ano: o melhor guarda-redes + os 4 melhores jogadores de clubes diferentes.
+        Devolve [(tipo, ordem, nome, equipa_id, valor)].
+        """
+        from team import obter_plantel
+        premios = []
+        marcadores = list(self.melhores_marcadores(30))
+        tabela = list(self.classificacao())
+        if not tabela or not any(l["jogos"] for l in tabela):
+            return premios                                # ainda não se jogou nada
+        posicao = {l["equipa_id"]: i + 1 for i, l in enumerate(tabela)}
+        if marcadores:
+            m = marcadores[0]
+            premios.append(("marcador", 0, m["nome"], m["equipa_id"], f"{m['golos']} golos"))
+        defesa = min(tabela, key=lambda l: (l["golos_sofridos"] / max(1, l["jogos"]), -l["pontos"]))
+        gr = obter_plantel(defesa["equipa_id"])["guarda_redes"]
+        media = defesa["golos_sofridos"] / max(1, defesa["jogos"])
+        premios.append(("guarda_redes", 0, gr, defesa["equipa_id"],
+                        f"{media:.1f}".replace(".", ",") + " golos sofridos por jogo"))
+        if marcadores:
+            def nota(m):
+                return m["golos"] + max(0, 6 - posicao.get(m["equipa_id"], 9)) * 1.5
+            ano = max(marcadores, key=nota)
+            premios.append(("jogador_ano", 0, ano["nome"], ano["equipa_id"],
+                            f"{ano['golos']} golos  •  {posicao.get(ano['equipa_id'], '?')}.º lugar"))
+        premios.append(("equipa_ano", 0, gr, defesa["equipa_id"], "guarda-redes"))
+        clubes = {defesa["equipa_id"]}
+        for m in sorted(marcadores, key=lambda m: -m["golos"]):
+            if len(premios) >= 8 or m["equipa_id"] in clubes:
+                continue
+            clubes.add(m["equipa_id"])
+            premios.append(("equipa_ano", len([p for p in premios if p[0] == "equipa_ano"]), m["nome"],
+                            m["equipa_id"], f"{m['golos']} golos"))
+        return premios
+
+    def guardar_premios(self) -> list:
+        """No fim da época grava os prémios (uma vez) e devolve-os."""
+        if not self.terminado:
+            return []
+        ja = self.premios()
+        if ja:
+            return ja
+        for tipo, ordem, nome, equipa, valor in self.calcular_premios():
+            self.con.execute("INSERT OR IGNORE INTO premio (torneio_id, tipo, ordem, nome, equipa_id, valor) "
+                             "VALUES (?, ?, ?, ?, ?, ?)", (self.torneio_id, tipo, ordem, nome, equipa, valor))
+        self.con.commit()
+        return self.premios()
+
+    def premios(self, torneio_id: int | None = None) -> list:
+        return self.con.execute("SELECT * FROM premio WHERE torneio_id = ? ORDER BY tipo, ordem",
+                                (torneio_id or self.torneio_id,)).fetchall()
+
+    def historia(self, n: int = 5) -> list:
+        """Épocas anteriores (as mais recentes primeiro): [(época, campeão, melhor marcador)]."""
+        linhas = []
+        for t in self.con.execute("SELECT id, epoca FROM torneio WHERE id <> ? AND equipa_jogador = ? "
+                                  "ORDER BY id DESC LIMIT ?", (self.torneio_id, self.equipa_jogador, n)).fetchall():
+            tab = self.classificacao(torneio_id=t["id"])
+            m = self.con.execute("SELECT nome, equipa_id, valor FROM premio WHERE torneio_id = ? AND tipo = 'marcador'",
+                                 (t["id"],)).fetchone()
+            linhas.append((t["epoca"], tab[0]["equipa_id"] if tab else None, m))
+        return linhas
 
     def _registar(self, partida_id: int, casa: str, fora: str, gc: int, gf: int, simulado: bool = False,
                   marc_casa=None, marc_fora=None, rnd: random.Random | None = None, penaltis=None):
